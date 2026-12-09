@@ -1,0 +1,88 @@
+MISES EN PLACE DE LA TABLE — SAISON 2026
+
+Mise à jour du 9 décembre 2026 : les 45 cartes viennent de l'Event Companion
+(PDF des mises en place), au format portrait, en WebP, avec les mêmes noms
+qu'avant : RapidIngress-xxxxx.webp. Une image .png du même nom reste acceptée
+en secours. Dans l'appli, le bouton « Pivoter » de la visionneuse plein écran
+fait tourner la carte d'un quart de tour.
+
+Codes : th = Take and Hold, di = Disruption, pf = Purge the Foe,
+        pa = Priority Assets, re = Reconnaissance
+Les deux codes sont toujours dans cet ordre (th, di, pf, pa, re),
+quel que soit le joueur qui joue quelle disposition.
+La dernière lettre (a, b, c) est la configuration.
+
+Take and Hold / Take and Hold
+  RapidIngress-ththa.webp
+  RapidIngress-ththb.webp
+  RapidIngress-ththc.webp
+
+Take and Hold / Disruption
+  RapidIngress-thdia.webp
+  RapidIngress-thdib.webp
+  RapidIngress-thdic.webp
+
+Take and Hold / Purge the Foe
+  RapidIngress-thpfa.webp
+  RapidIngress-thpfb.webp
+  RapidIngress-thpfc.webp
+
+Take and Hold / Priority Assets
+  RapidIngress-thpaa.webp
+  RapidIngress-thpab.webp
+  RapidIngress-thpac.webp
+
+Take and Hold / Reconnaissance
+  RapidIngress-threa.webp
+  RapidIngress-threb.webp
+  RapidIngress-threc.webp
+
+Disruption / Disruption
+  RapidIngress-didia.webp
+  RapidIngress-didib.webp
+  RapidIngress-didic.webp
+
+Disruption / Purge the Foe
+  RapidIngress-dipfa.webp
+  RapidIngress-dipfb.webp
+  RapidIngress-dipfc.webp
+
+Disruption / Priority Assets
+  RapidIngress-dipaa.webp
+  RapidIngress-dipab.webp
+  RapidIngress-dipac.webp
+
+Disruption / Reconnaissance
+  RapidIngress-direa.webp
+  RapidIngress-direb.webp
+  RapidIngress-direc.webp
+
+Purge the Foe / Purge the Foe
+  RapidIngress-pfpfa.webp
+  RapidIngress-pfpfb.webp
+  RapidIngress-pfpfc.webp
+
+Purge the Foe / Priority Assets
+  RapidIngress-pfpaa.webp
+  RapidIngress-pfpab.webp
+  RapidIngress-pfpac.webp
+
+Purge the Foe / Reconnaissance
+  RapidIngress-pfrea.webp
+  RapidIngress-pfreb.webp
+  RapidIngress-pfrec.webp
+
+Priority Assets / Priority Assets
+  RapidIngress-papaa.webp
+  RapidIngress-papab.webp
+  RapidIngress-papac.webp
+
+Priority Assets / Reconnaissance
+  RapidIngress-parea.webp
+  RapidIngress-pareb.webp
+  RapidIngress-parec.webp
+
+Reconnaissance / Reconnaissance
+  RapidIngress-rerea.webp
+  RapidIngress-rereb.webp
+  RapidIngress-rerec.webp
