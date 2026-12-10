@@ -28,6 +28,7 @@ const BuilderUI = {
   // Catalogue : unités de la faction, puis chaque groupe auxiliaire débloqué (ex. démons)
   catalog(app, issues) {
     let html = this.catalogGroup(app, issues, app.faction.units, "cat");
+    const f = app.state.catFilter || "all";
     const unlocked = Builder.unlocked(app);
     Builder.extras(app).forEach(x => {
       const used = app.state.units.some(e => x.units.some(u => u.id === e.unitId));
@@ -35,17 +36,33 @@ const BuilderUI = {
       Builder.allUnits(app);   // marque les unités auxiliaires
       const warn = unlocked.has(x.keyword) ? "" :
         `<p class="cat-warn">Non autorisées : coche le détachement qui les débloque.</p>`;
+      const group = this.catalogGroup(app, issues, x.units, `cat:${x.id}`, !unlocked.has(x.keyword));
+      if (f !== "all" && !group.trim()) return;
       html += `<div class="cat-extra"><h2 class="cat-extra-h">${UI.esc(x.name)}</h2>${warn}
-        ${this.catalogGroup(app, issues, x.units, `cat:${x.id}`, !unlocked.has(x.keyword))}</div>`;
+        ${group}</div>`;
     });
+    if (!html.trim()) html = `<p class="hint cat-empty">${f === "taken"
+      ? "Aucune unité dans ta liste pour l'instant."
+      : "Tu as déjà pris au moins un exemplaire de chaque unité."}</p>`;
     return html;
+  },
+
+  // Filtre du catalogue : tout, seulement les unités prises, ou celles pas encore prises
+  catFilter(app) {
+    const f = app.state.catFilter || "all";
+    const n = new Set(app.state.units.map(e => e.unitId)).size;
+    const b = (id, label) => `<button class="${f === id ? "is-on" : ""}" data-action="setCatFilter" data-arg="${id}">${label}</button>`;
+    return `<div class="seg cat-filter" role="group" aria-label="Filtrer le catalogue">
+      ${b("all", "Tout")}${b("taken", `Pris${n ? ` <span class="cf-n">${n}</span>` : ""}`)}${b("todo", "Pas encore pris")}</div>`;
   },
 
   catalogGroup(app, issues, list, prefix, locked) {
     const st = app.state;
     const bad = new Set(issues.map(i => i.uid).filter(Boolean));
+    const f = st.catFilter || "all";
     return UnitCategories.map(cat => {
-      const units = list.filter(u => u.category === cat.id);
+      const units = list.filter(u => u.category === cat.id &&
+        (f === "all" || (Builder.copies(app, u.id).length > 0) === (f === "taken")));
       if (!units.length) return "";
       const rows = units.map(u => {
         const copies = Builder.copies(app, u.id);
@@ -70,7 +87,7 @@ const BuilderUI = {
                     <span class="ce-cost">${Builder.entryCost(app, e)}</span>
                   </button>`;
         }).join("");
-        return `<div class="cu-row ${selU}">
+        return `<div class="cu-row ${selU} ${copies.length ? "is-taken" : ""}">
                   <button class="cu-name" data-action="selUnit" data-arg="${u.id}">
                     ${UI.esc(u.name)}${copies.length ? `<span class="cu-count">×${copies.length}</span>` : ""}
                     ${why ? `<span class="cu-why">${UI.esc(UI.cap(why))}</span>` : ""}
@@ -395,7 +412,7 @@ Screens.units = {
     }
     return `<section class="screen screen-build">
       <aside class="b-side" data-pane="catalog">
-        <div class="side-tools">${UI.foldAll(app, "cat")}</div>
+        <div class="side-tools">${BuilderUI.catFilter(app)}${UI.foldAll(app, "cat")}</div>
         ${BuilderUI.catalog(app, issues)}</aside>
       <article class="b-detail">${card}</article>
     </section>`;
@@ -525,6 +542,8 @@ const BuilderActions = {
   noop() {},
 
   openOverlay(id) { this.state.overlay = id; this.render(); },
+
+  setCatFilter(id) { this.state.catFilter = id; this.render(); },
   closeOverlay() { this.state.overlay = null; this.render(); },
 
   selUnit(id) {

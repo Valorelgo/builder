@@ -1777,3 +1777,18 @@ body { grid-template-columns: minmax(0, 1fr); }
 .save-opt input { margin-top: 3px; flex: none; }
 .save-opt span { display: flex; flex-direction: column; gap: 2px; }
 .save-opt small { color: var(--muted); }
+
+/* Catalogue du builder : unités prises mises en avant, filtre Tout / Pris / Pas encore pris */
+.cu-row.is-taken { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); box-shadow: inset 4px 0 0 var(--accent); }
+.cu-row.is-taken .cu-name { font-weight: 700; }
+.cu-count { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 10px; background: var(--gold);
+  color: #2b2010; font-size: 13px; font-weight: 700; line-height: 20px; }
+.ce-row { padding-left: 34px; background: color-mix(in srgb, var(--accent) 11%, var(--panel)); box-shadow: inset 4px 0 0 var(--accent); }
+.ce-row.is-sel, .cu-row.is-sel { background: color-mix(in srgb, var(--accent) 32%, var(--panel)); box-shadow: inset 4px 0 0 var(--gold); }
+.side-tools { flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.cat-filter button { min-height: 36px; padding: 0 10px; font-size: 14px; }
+.cf-n { display: inline-block; min-width: 18px; margin-left: 2px; padding: 0 5px; border-radius: 9px; background: var(--gold);
+  color: #2b2010; font-size: 12px; line-height: 18px; text-align: center; }
+.cat-empty { margin: 16px 18px; }
+.side-tools .fold-all { margin-left: auto; }
+.cu-row.is-taken .cu-count { font-size: 14px; }
