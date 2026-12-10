@@ -1769,3 +1769,11 @@ body { grid-template-columns: minmax(0, 1fr); }
 .wl-box .trk-opt.is-on .emb-box { background: #3a7d44; border-color: #3a7d44; }
 .wl-box .trk-opt.is-on .emb-box::after { content: "✓"; font-size: 13px; color: #fff; font-weight: 700; }
 .wl-box .trk-hint b { color: var(--text); }
+
+/* Valider une liste modifiée : remplacer ou enregistrer comme nouvelle */
+.save-mode { display: grid; gap: 8px; margin: 12px 0 4px; }
+.save-opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line, rgba(255,255,255,.15)); border-radius: 8px; cursor: pointer; }
+.save-opt:has(input:checked) { border-color: var(--accent, currentColor); }
+.save-opt input { margin-top: 3px; flex: none; }
+.save-opt span { display: flex; flex-direction: column; gap: 2px; }
+.save-opt small { color: var(--muted); }

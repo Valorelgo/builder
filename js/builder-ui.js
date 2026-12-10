@@ -494,6 +494,13 @@ const Overlays = {
       <div class="ov-head"><h2>Valider la liste</h2></div>
       <label class="field"><span class="field-label">Nom de la liste</span>
         <input type="text" id="save-name" class="big-input" maxlength="60" value="${UI.esc(name)}"></label>
+      ${st.listId && st.dirty ? `
+      <div class="save-mode" role="radiogroup" aria-label="Enregistrement">
+        <label class="save-opt"><input type="radio" name="save-mode" value="replace" checked data-change="saveMode">
+          <span><b>Remplacer la liste</b><small>« ${UI.esc(st.listName || name)} » est mise à jour.</small></span></label>
+        <label class="save-opt"><input type="radio" name="save-mode" value="new" data-change="saveMode">
+          <span><b>Enregistrer comme nouvelle liste</b><small>La liste d'origine reste telle qu'elle était.</small></span></label>
+      </div>` : ""}
       <p class="ol-sum"><b>${Builder.total(app)} / ${st.points} pts</b> ${st.disposition ? UI.dispoChip(st.disposition) : ""} <span class="muted">${st.units.length} unité(s)</span></p>
       ${issues.length ? `<p class="warn">Ta liste a encore ${issues.length} problème(s). Tu peux l'enregistrer quand même et la corriger plus tard.</p>` : `<p class="ok">Ta liste est valide.</p>`}
       <div class="ov-btns"><button class="btn" data-action="closeOverlay">Annuler</button>
@@ -503,7 +510,7 @@ const Overlays = {
   saved(app) {
     return this.wrap(`
       <div class="ov-head"><h2>Liste enregistrée</h2></div>
-      <p>« ${UI.esc(app.state.listName)} » est enregistrée dans tes listes.</p>
+      <p>« ${UI.esc(app.state.listName)} » est enregistrée dans tes listes${app.state.savedAsNew ? " comme nouvelle liste. La liste d'origine n'a pas changé" : ""}.</p>
       <div class="ov-btns">
         <button class="btn" data-action="closeOverlay">Continuer à modifier</button>
         <button class="btn" data-action="exportList" data-arg="">Exporter / imprimer</button>
@@ -675,18 +682,41 @@ const BuilderActions = {
     this.render();
   },
 
+  // Liste déjà enregistrée et modifiée : remplacer ou enregistrer à part.
+  // Le nom proposé change avec le choix, tant que l'utilisateur ne l'a pas retouché.
+  saveMode(value) {
+    const input = document.getElementById("save-name");
+    if (!input) return;
+    const orig = this.state.listName || "";
+    if (value === "new") {
+      if (input.value.trim() === orig) {
+        const names = new Set(Store.data.lists.map(l => l.name));
+        let n = 2;
+        while (names.has(`${orig} (${n})`)) n++;
+        input.value = `${orig} (${n})`;
+        input.dataset.suggested = input.value;
+      }
+    } else if (input.dataset.suggested && input.value === input.dataset.suggested) {
+      input.value = orig;
+      delete input.dataset.suggested;
+    }
+  },
+
   saveList() {
     const st = this.state;
     const input = document.getElementById("save-name");
     const name = (input && input.value.trim()) || `${this.faction.name} ${st.points}`;
+    const mode = document.querySelector('input[name="save-mode"]:checked');
+    const asNew = !!(st.listId && mode && mode.value === "new");
     st.listId = Store.upsertList({
-      id: st.listId || undefined,
+      id: (!asNew && st.listId) || undefined,
       name, factionId: st.factionId, points: st.points, spent: Builder.total(this),
       detachments: [...st.detachments], detachmentNames: Setup.selected(this).map(d => d.name),
       dispositions: Setup.availableDispositions(this), disposition: st.disposition,
       units: JSON.parse(JSON.stringify(st.units))
     });
     st.listName = name;
+    st.savedAsNew = asNew;
     st.dirty = false;
     st.overlay = "saved";
     if (!Store.available) this.toast("Sauvegarde automatique indisponible : exporte tes données pour ne pas perdre ta liste.");
