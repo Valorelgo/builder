@@ -430,6 +430,17 @@ const Builder = {
       }
     });
 
+    // Construction limitée à la collection (possédées ou peintes)
+    const lim = Collection.limit(app);
+    if (lim) {
+      Object.entries(Collection.needed(app)).forEach(([id, n]) => {
+        const a = Collection.avail(app, id);
+        if (n <= a) return;
+        const u = this.unit(app, id), e = this.copies(app, id)[0];
+        push(`${u.name} : ${n} figurines dans la liste pour ${a} ${lim === "painted" ? "peinte" : "possédée"}${a > 1 ? "s" : ""} dans ta collection.`, e && e.uid);
+      });
+    }
+
     const unique = new Map();
     out.forEach(o => { if (!unique.has(o.msg)) unique.set(o.msg, o); });
     return [...unique.values()];

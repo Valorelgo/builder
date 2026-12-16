@@ -47,6 +47,17 @@ const BuilderUI = {
     return html;
   },
 
+  // Construction limitée à la collection : deux boutons, au plus un actif
+  collLimit(app) {
+    const m = Collection.limit(app);
+    const b = (id, label) => `<button class="toggle ${m === id ? "is-on" : ""}" data-action="setCollLimit" data-arg="${id}"
+      aria-pressed="${m === id}">${label}</button>`;
+    const empty = m && !Collection.has(app.faction.id);
+    return `<div class="coll-limit"><span class="cl-l">Seulement les figurines</span>
+      ${b("owned", "Possédées")}${b("painted", "Peintes")}
+      ${empty ? `<p class="cl-empty">Ta collection est vide pour cette faction : rien ne peut être ajouté.</p>` : ""}</div>`;
+  },
+
   // Filtre du catalogue : tout, seulement les unités prises, ou celles pas encore prises
   catFilter(app) {
     const f = app.state.catFilter || "all";
@@ -67,7 +78,8 @@ const BuilderUI = {
       const rows = units.map(u => {
         const copies = Builder.copies(app, u.id);
         const why = !locked && !u._faction ? Builder.disallowed(app, u) : null;
-        const full = locked || !!why || copies.length >= Builder.maxCopies(app, u);
+        const coll = !locked && !why ? Collection.addBlock(app, u) : null;
+        const full = locked || !!why || !!coll || copies.length >= Builder.maxCopies(app, u);
         const selU = st.sel && st.sel.type === "unit" && st.sel.id === u.id ? "is-sel" : "";
         const subs = copies.map(e => {
           const selE = st.sel && st.sel.type === "entry" && st.sel.id === e.uid ? "is-sel" : "";
@@ -90,7 +102,7 @@ const BuilderUI = {
         return `<div class="cu-row ${selU} ${copies.length ? "is-taken" : ""}">
                   <button class="cu-name" data-action="selUnit" data-arg="${u.id}">
                     ${UI.esc(u.name)}${copies.length ? `<span class="cu-count">×${copies.length}</span>` : ""}
-                    ${why ? `<span class="cu-why">${UI.esc(UI.cap(why))}</span>` : ""}
+                    ${why || coll ? `<span class="cu-why ${coll ? "is-coll" : ""}">${UI.esc(UI.cap(why || coll))}</span>` : ""}
                   </button>
                   <span class="cu-cost">${full ? "" : Builder.nextCost(app, u)}</span>
                   <button class="cu-add" data-action="addUnit" data-arg="${u.id}" ${full ? "disabled" : ""}
@@ -261,7 +273,7 @@ const BuilderUI = {
   },
 
   addBox(app, u) {
-    const why = Builder.disallowed(app, u);
+    const why = Builder.disallowed(app, u) || Collection.addBlock(app, u);
     const full = Builder.copies(app, u.id).length >= Builder.maxCopies(app, u);
     return `<div class="uc-config">
       <button class="btn btn-primary" data-action="addUnit" data-arg="${u.id}" ${full || why ? "disabled" : ""}>
@@ -286,7 +298,7 @@ const BuilderUI = {
     if (u.sizes.length > 1) {
       rows.push(`<div class="cfg-row"><span class="cfg-l">Effectif</span><div class="seg">
         ${u.sizes.map(s => `<button class="${s.models === e.size ? "is-on" : ""}" data-action="setSize"
-          data-arg="${e.uid}|${s.models}">${s.models} fig. · ${Builder.tierCost(s, Builder.copyIndex(app, e))} pts</button>`).join("")}
+          data-arg="${e.uid}|${s.models}" ${s.models !== e.size && s.models > Collection.free(app, u.id, e.uid) ? "disabled" : ""}>${s.models} fig. · ${Builder.tierCost(s, Builder.copyIndex(app, e))} pts</button>`).join("")}
       </div></div>`);
     }
     if (Builder.isChar(u)) {
@@ -312,7 +324,7 @@ const BuilderUI = {
     const inT = e.embarkedIn && Army.isTop(app, e) && Builder.entry(app, e.embarkedIn);
     if (inT) rows.push(`<p class="cfg-led">Embarquée dans ${UI.esc(Builder.label(app, inT))}</p>`);
     rows.push(this.enhancementControl(app, u, e));
-    const full = Builder.copies(app, u.id).length >= Builder.maxCopies(app, u);
+    const full = Builder.copies(app, u.id).length >= Builder.maxCopies(app, u) || !!Collection.addBlock(app, u, e ? Builder.size(u, e).models : 0);
     rows.push(`<div class="cfg-row cfg-end">
       <button class="btn btn-s" data-action="duplicateEntry" data-arg="${e.uid}" ${full ? "disabled" : ""}
         title="${full ? "Nombre maximum d'exemplaires atteint" : "Ajoute un exemplaire avec le même équipement"}">Dupliquer</button>
@@ -412,7 +424,7 @@ Screens.units = {
     }
     return `<section class="screen screen-build">
       <aside class="b-side" data-pane="catalog">
-        <div class="side-tools">${BuilderUI.catFilter(app)}${UI.foldAll(app, "cat")}</div>
+        <div class="side-tools">${BuilderUI.catFilter(app)}${UI.foldAll(app, "cat")}${BuilderUI.collLimit(app)}</div>
         ${BuilderUI.catalog(app, issues)}</aside>
       <article class="b-detail">${card}</article>
     </section>`;
@@ -442,7 +454,7 @@ const Overlays = {
       if (en) tags.push(en.enh.name);
       const inT = !sub && e.embarkedIn && Builder.entry(app, e.embarkedIn);
       if (inT) tags.push(`dans ${Builder.label(app, inT)}`);
-      const full = Builder.copies(app, u.id).length >= Builder.maxCopies(app, u);
+      const full = Builder.copies(app, u.id).length >= Builder.maxCopies(app, u) || !!Collection.addBlock(app, u, e ? Builder.size(u, e).models : 0);
       return `<div class="ol-row ${sub ? "ol-sub" : ""}">
         <button class="ol-main" data-action="selEntry" data-arg="${e.uid}" title="Modifier cette unité">
           <span class="ol-name">${sub ? "avec " : ""}${UI.esc(Builder.label(app, e))}</span>
@@ -544,6 +556,12 @@ const BuilderActions = {
   openOverlay(id) { this.state.overlay = id; this.render(); },
 
   setCatFilter(id) { this.state.catFilter = id; this.render(); },
+
+  // « Possédées seulement » / « Peintes seulement » : un second clic désactive
+  setCollLimit(id) {
+    this.state.collLimit = this.state.collLimit === id ? null : id;
+    this.render();
+  },
   closeOverlay() { this.state.overlay = null; this.render(); },
 
   selUnit(id) {
@@ -562,6 +580,8 @@ const BuilderActions = {
     if (Builder.copies(this, id).length >= Builder.maxCopies(this, u)) return;
     const why = Builder.disallowed(this, u);
     if (why && !u._faction) { this.toast(`${u.name} : ${why}.`); return; }
+    const coll = Collection.addBlock(this, u);
+    if (coll) { this.toast(`${u.name} : ${coll}.`); return; }
     const e = { uid: Store.newId("u"), unitId: id, size: u.sizes[0].models, options: {},
                 enhancement: null, warlord: false, attachedTo: null };
     if (u.mustBeWarlord) { this.state.units.forEach(x => { x.warlord = false; }); e.warlord = true; }
@@ -599,6 +619,8 @@ const BuilderActions = {
       this.toast(`Nombre maximum de ${u.name} atteint.`);
       return;
     }
+    const coll = Collection.addBlock(this, u, Builder.size(u, e).models);
+    if (coll) { this.toast(`${u.name} : ${coll}.`); return; }
     const copy = { ...JSON.parse(JSON.stringify(e)), uid: Store.newId("u"), warlord: false, attachedTo: null, embarkedIn: null, enhancement: null };
     // Une amélioration se recopie si la limite le permet ; une optimisation est unique
     const en = e.enhancement && Builder.enh(this, e.enhancement);
@@ -615,7 +637,9 @@ const BuilderActions = {
 
   setSize(arg) {
     const [uid, n] = arg.split("|");
-    Builder.entry(this, uid).size = Number(n);
+    const e = Builder.entry(this, uid);
+    if (Number(n) !== e.size && Number(n) > Collection.free(this, e.unitId, uid)) return;
+    e.size = Number(n);
     this.state.dirty = true;
     this.render();
   },

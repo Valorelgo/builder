@@ -217,6 +217,44 @@ const Collection = {
 
   /* ---------- Pour le builder ---------- */
 
+  // Construction limitée à la collection : "owned" (possédées), "painted" (peintes) ou null
+  limit(app) {
+    const m = app && app.state && app.state.collLimit;
+    return (m === "owned" || m === "painted") && app.faction ? m : null;
+  },
+
+  // Figurines utilisables pour une unité selon la limite (Infinity sans limite)
+  avail(app, unitId) {
+    const m = this.limit(app);
+    if (!m) return Infinity;
+    const r = this.get(app.faction.id, unitId);
+    return m === "painted" ? r.painted : r.owned;
+  },
+
+  // Figurines encore libres pour une unité, sans compter l'exemplaire exceptUid
+  free(app, unitId, exceptUid) {
+    let used = 0;
+    app.state.units.forEach(e => {
+      if (e.unitId !== unitId || e.uid === exceptUid) return;
+      const u = Builder.unit(app, e.unitId);
+      if (u) used += Builder.size(u, e).models;
+    });
+    return this.avail(app, unitId) - used;
+  },
+
+  // Raison pour laquelle la collection empêche un nouvel exemplaire (null si possible)
+  addBlock(app, u, models) {
+    const m = this.limit(app);
+    if (!m) return null;
+    const need = models || Math.min(...u.sizes.map(s => s.models));
+    const free = this.free(app, u.id);
+    if (free >= need) return null;
+    const adj = m === "painted" ? "peinte" : "possédée";
+    if (!this.avail(app, u.id)) return m === "painted" ? "aucune figurine peinte" : "pas dans ta collection";
+    const n = Math.max(0, free), s = n > 1 ? "s" : "";
+    return `${n} figurine${s} ${adj}${s} libre${s}, il en faut ${need}`;
+  },
+
   // Figurines demandées par la liste, par unité
   needed(app) {
     const m = {};

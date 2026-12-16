@@ -1792,3 +1792,10 @@ body { grid-template-columns: minmax(0, 1fr); }
 .cat-empty { margin: 16px 18px; }
 .side-tools .fold-all { margin-left: auto; }
 .cu-row.is-taken .cu-count { font-size: 14px; }
+
+/* Builder : construction limitée à la collection (possédées / peintes) */
+.coll-limit { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.coll-limit .toggle { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.cl-l { font-size: 13px; color: var(--muted); margin-right: 2px; }
+.cl-empty { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; color: #f0b36a; }
+.cu-why.is-coll { color: #f0b36a; }
