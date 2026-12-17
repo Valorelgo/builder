@@ -112,6 +112,7 @@ const Companion = {
       return;
     }
     p.cp.me += 1;
+    this.wl(p).me.got = p.round;
     this.log(p, "cp", `Début du round : +1 PC (${names.join(", ")} — ${who}, Seigneur de Guerre)`);
   },
 
@@ -121,7 +122,27 @@ const Companion = {
     if (W.dead) { this.log(p, "cp", "Seigneur de Guerre adverse détruit : pas de PC pour l'adversaire"); return; }
     if (W.reserve) { this.log(p, "cp", "Seigneur de Guerre adverse pas sur le champ de bataille : pas de PC pour l'adversaire"); return; }
     p.cp.opp += 1;
+    W.got = p.round;
     this.log(p, "cp", "Début du round : +1 PC pour l'adversaire (Seigneur de Guerre)");
+  },
+
+  // Round 1 : le PC du Seigneur de Guerre a déjà été compté (ou non) au choix du premier joueur.
+  // Une case cochée ou décochée ensuite pendant ce round corrige ce PC tout de suite.
+  wlFixRound1(p, side, ctx) {
+    if (!p.first || p.round !== 1) return;
+    const W = this.wl(p)[side];
+    let ok, why;
+    if (side === "opp") ok = W.on && !W.reserve && !W.dead;
+    else {
+      const { e, names } = ctx ? this.warlordCPSources(ctx) : { names: [] };
+      ok = names.length > 0 && !W.reserve && !p.destroyed[e.uid];
+    }
+    const got = W.got === 1;
+    if (ok === got) return;
+    const who = side === "me" ? "moi" : "l'adversaire";
+    if (ok) { p.cp[side] += 1; W.got = 1; why = `+1 PC pour ${who} (Seigneur de Guerre, round 1)`; }
+    else { p.cp[side] = Math.max(0, p.cp[side] - 1); W.got = null; why = `−1 PC pour ${who} : correction du PC de Seigneur de Guerre du round 1`; }
+    this.log(p, "cp", UI.cap(why));
   },
 
   // Encadré « PC des Seigneurs de Guerre » (colonne de gauche), avant et pendant la bataille
@@ -557,7 +578,7 @@ const Companion = {
       const left = this.drawPool(p, side, true);
       const n = Math.min(S.pendingDraw, this.drawPool(p, side).length);
       draw = `<div class="sd-draw"><span>Pioche ${side === "me" ? "de ton tour" : "adverse"} : ${S.pendingDraw} mission${S.pendingDraw > 1 ? "s" : ""} à indiquer</span>
-        ${side === "me" && n ? `<button class="btn btn-primary btn-s sd-rand" data-action="randomSec" title="Tirage parmi les missions encore dans ta pile">🎲 Tirer ${n} mission${n > 1 ? "s" : ""} au hasard</button>` : ""}
+        ${n ? `<button class="btn btn-primary btn-s sd-rand" data-action="randomSec" data-arg="${side}" title="Tirage parmi les missions encore dans la pile ${side === "me" ? "de ton armée" : "adverse"}">🎲 Tirer ${n} mission${n > 1 ? "s" : ""} au hasard</button>` : ""}
         <select data-change="drawSec" data-side="${side}"><option value="">${side === "me" ? "Ou choisir…" : "Choisir…"}</option>
           ${left.map(s => `<option>${UI.esc(s.name)}</option>`).join("")}</select>
         <button class="btn btn-s" data-action="skipDraw" data-arg="${side}">Plus tard</button></div>`;
@@ -932,6 +953,7 @@ const CompanionActions = {
       const W = Companion.wl(p)[side];
       W[key] = !W[key];
       Companion.log(p, "wl", `Seigneur de Guerre ${side === "me" ? "(moi)" : "adverse"} : ${W[key] ? "" : "plus "}${labels[key]}`);
+      if (key !== "dead") Companion.wlFixRound1(p, side, Companion.ctx(this));
     });
   },
 
@@ -1010,24 +1032,25 @@ const CompanionActions = {
     });
   },
 
-  // Tirage au hasard des missions à piocher (mes secondaires)
-  randomSec() {
-    const p = Companion.game(this).play, S = p.sec.me;
-    const pool = Companion.drawPool(p, "me");
+  // Tirage au hasard des missions à piocher (les miennes ou celles de l'adversaire)
+  randomSec(side) {
+    side = side === "opp" ? "opp" : "me";
+    const g = Companion.game(this), p = g.play, S = p.sec[side];
+    const pool = Companion.drawPool(p, side);
     const n = Math.min(S.pendingDraw, pool.length);
-    if (!n) { this.toast("Plus aucune mission dans ta pile."); return; }
+    if (!n) { this.toast(side === "me" ? "Plus aucune mission dans ta pile." : "Plus aucune mission dans la pile adverse."); return; }
     const picked = [];
     for (let i = 0; i < n; i++) picked.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0].name);
     Companion.mutate(this, p => {
-      const S = p.sec.me;
+      const S = p.sec[side];
       picked.forEach(name => {
         S.hand.push(name); S.drawn.push(name);
-        Companion.log(p, "sec", `Secondaire tirée au hasard (Moi) : ${name}`);
+        Companion.log(p, "sec", `Secondaire tirée au hasard (${side === "me" ? "Moi" : g.oppName || "Adversaire"}) : ${name}`);
       });
       S.justReturned = null;
       S.pendingDraw = Math.max(0, S.pendingDraw - n);
     });
-    this.toast(`Tirage : ${picked.join(" et ")}`);
+    this.toast(`Tirage${side === "opp" ? " adverse" : ""} : ${picked.join(" et ")}`);
   },
 
   skipDraw(side) { Companion.mutate(this, p => { p.sec[side].pendingDraw = 0; }); },

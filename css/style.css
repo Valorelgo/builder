@@ -1799,3 +1799,37 @@ body { grid-template-columns: minmax(0, 1fr); }
 .cl-l { font-size: 13px; color: var(--muted); margin-right: 2px; }
 .cl-empty { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; color: #f0b36a; }
 .cu-why.is-coll { color: #f0b36a; }
+
+/* Consulter : comparateur de fiches (2 à 4, d'une ou plusieurs armées) */
+.cx-detail.cx-col { flex-direction: column; gap: 8px; }
+.cmp-tool { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 0 auto; }
+.cmp-tool .btn.is-on { border-color: var(--gold); color: var(--gold); }
+.cmp-tool .muted { font-size: 13px; }
+.cmp-mark { font-style: normal; color: var(--gold); margin-left: 4px; }
+.cx-tabs .cf-n { margin-left: 4px; }
+.cmp-bar { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); flex: 0 0 auto; }
+.cmp-bar .muted { margin-right: auto; font-size: 14px; }
+.cmp-grid { flex: 1; min-height: 0; display: grid; gap: 10px; padding: 10px; }
+.cmp-n1 { grid-template-columns: minmax(0, 1fr); }
+.cmp-n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cmp-n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cmp-n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cmp-col { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.cmp-h { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.cmp-fac { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 14px; color: var(--accent);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-h .btn { min-height: 34px; min-width: 34px; padding: 0 8px; }
+.cmp-card { flex: 1; min-height: 0; overflow-y: auto; border-radius: 10px; }
+.cmp-card .ucard { height: auto; min-height: 100%; overflow: visible; }
+.cmp-card .opts .hint { display: none; }
+.cmp-n1 .ucard { --fs: 16px; } .cmp-n2 .ucard { --fs: 14.5px; }
+.cmp-n3 .ucard { --fs: 13px; } .cmp-n4 .ucard { --fs: 12px; }
+.cmp-n3 .uc-body, .cmp-n4 .uc-body { grid-template-columns: minmax(0, 1fr); }
+.cmp-n3 .uc-col + .uc-col, .cmp-n4 .uc-col + .uc-col { border-left: 0; border-top: 1px solid var(--line); }
+.cmp-n4 .uc-meta { margin-left: 0; align-items: flex-start; flex-basis: 100%; }
+.cmp-n4 .st-box b { width: 2.4em; }
+@media (max-width: 1100px) {
+  .cmp-n3, .cmp-n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-y: auto; }
+  .cmp-n3 .cmp-card, .cmp-n4 .cmp-card { overflow: visible; }
+}
+@media (max-width: 700px) { .cmp-grid { grid-template-columns: minmax(0, 1fr); overflow-y: auto; } .cmp-card { overflow: visible; } }

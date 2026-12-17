@@ -14,6 +14,35 @@ const CodexTabs = [
   { id: "core", label: "Stratagèmes de base" }
 ];
 
+/* Comparateur : jusqu'à 4 fiches, d'une ou plusieurs armées.
+   app.state.compare = [ { fid, uid, ctx } ] — chaque fiche garde le contexte de son armée,
+   et la liste survit aux changements d'armée dans « Consulter ». */
+const Compare = {
+  max: 4,
+  list(app) { return app.state.compare || (app.state.compare = []); },
+  has(app, fid, uid) { return this.list(app).some(x => x.fid === fid && x.uid === uid); },
+
+  tab(app) {
+    const L = this.list(app).filter(x => Builder.unit(x.ctx, x.uid));
+    if (!L.length) return `<div class="cx-scroll"><div class="empty">
+      <p>Aucune fiche à comparer. Dans l'onglet Unités, touche « Comparer » sur une fiche (4 au maximum, d'armées différentes si tu veux).</p>
+      <button class="btn btn-primary" data-action="codexTab" data-arg="units">Choisir des unités</button></div></div>`;
+    const cols = L.map((x, i) => {
+      const a = Armies.get(x.fid), u = Builder.unit(x.ctx, x.uid);
+      return `<div class="cmp-col" style="--accent:${a ? a.color : "var(--accent)"}">
+        <div class="cmp-h"><span class="cmp-fac">${UI.esc(a ? a.name : x.fid)}</span>
+          <button class="btn btn-s" data-action="cmpMove" data-arg="${i}|-1" ${i ? "" : "disabled"} aria-label="Vers la gauche">‹</button>
+          <button class="btn btn-s" data-action="cmpMove" data-arg="${i}|1" ${i < L.length - 1 ? "" : "disabled"} aria-label="Vers la droite">›</button>
+          <button class="btn btn-s" data-action="cmpRemove" data-arg="${i}" aria-label="Retirer de la comparaison">✕</button></div>
+        <div class="cmp-card">${BuilderUI.card(x.ctx, u, null, true)}</div></div>`;
+    }).join("");
+    const more = L.length < this.max ? `<button class="btn btn-s" data-action="codexTab" data-arg="units">+ Ajouter une unité</button>` : "";
+    return `<div class="cmp-bar"><span class="muted">${L.length} fiche${L.length > 1 ? "s" : ""} sur ${this.max}</span>${more}
+        <button class="btn btn-s" data-action="cmpClear">Tout retirer</button></div>
+      <div class="cmp-grid cmp-n${L.length}">${cols}</div>`;
+  }
+};
+
 const Codex = {
   async load(app, factionId) {
     // Armée demandée si elle a des données, sinon la première de la liste (favorites en tête)
@@ -34,8 +63,10 @@ const Codex = {
     const pick = (c.tab === "units" || c.tab === "dets") && a
       ? `<button class="btn cx-fac-btn" style="--fc:${a.color}" data-action="openArmyPicker" data-arg="codex" title="Changer d'armée">
           <span class="ap-dot"></span><span class="cx-fac-name">${UI.esc(a.name)}</span>${Armies.isFav(a.id) ? '<span class="ap-star-s">★</span>' : ""}<span class="chev-r">▾</span></button>` : "";
+    const nCmp = Compare.list(App).length;
+    const tabs = CodexTabs.concat(nCmp ? [{ id: "compare", label: `Comparer <span class="cf-n">${nCmp}</span>` }] : []);
     return `<div class="cx-bar">
-      <div class="seg cx-tabs">${CodexTabs.map(t => `<button class="${c.tab === t.id ? "is-on" : ""}" data-action="codexTab" data-arg="${t.id}">${t.label}</button>`).join("")}</div>
+      <div class="seg cx-tabs">${tabs.map(t => `<button class="${c.tab === t.id ? "is-on" : ""}" data-action="codexTab" data-arg="${t.id}">${t.label}</button>`).join("")}</div>
       ${pick}
     </div>`;
   },
@@ -56,10 +87,18 @@ const Codex = {
       const us = units.filter(u => u.category === cat.id);
       if (!us.length) return "";
       return `<h3 class="cx-cat">${UI.esc(cat.label)}</h3>` + us.map(u => `<button class="cx-item ${u.id === sel.id ? "is-on" : ""}"
-        data-action="codexUnit" data-arg="${u.id}">${UI.esc(u.name)}${u._faction ? `<small>${UI.esc(u._faction)}</small>` : ""}<span>${u.sizes[0].costs[0].pts}</span></button>`).join("");
+        data-action="codexUnit" data-arg="${u.id}">${UI.esc(u.name)}${Compare.has(app, c.factionId, u.id) ? ' <i class="cmp-mark" title="Dans la comparaison">⇄</i>' : ""}${u._faction ? `<small>${UI.esc(u._faction)}</small>` : ""}<span>${u.sizes[0].costs[0].pts}</span></button>`).join("");
     }).join("");
     return `<div class="cx-split"><aside class="cx-list" data-pane="cx-list">${list}</aside>
-      <article class="b-detail cx-detail">${BuilderUI.card(ctx, sel, null, true)}</article></div>`;
+      <article class="b-detail cx-detail cx-col">${this.cmpToggle(app, c, sel)}${BuilderUI.card(ctx, sel, null, true)}</article></div>`;
+  },
+
+  // Bouton « Comparer » au-dessus de la fiche
+  cmpToggle(app, c, u) {
+    const on = Compare.has(app, c.factionId, u.id), n = Compare.list(app).length;
+    return `<div class="cmp-tool">
+      <button class="btn btn-s ${on ? "is-on" : ""}" data-action="cmpToggle" data-arg="${u.id}" aria-pressed="${on}">⇄ ${on ? "Dans la comparaison" : "Comparer"}</button>
+      ${n ? `<button class="btn btn-s" data-action="codexTab" data-arg="compare">Voir la comparaison (${n})</button>` : `<span class="muted">Jusqu'à ${Compare.max} fiches, d'armées différentes si tu veux</span>`}</div>`;
   },
 
   // Liste à gauche : règles d'armée, tous les stratagèmes, puis chaque détachement
@@ -123,7 +162,9 @@ Screens.codex = {
   body(app) {
     const c = app.state.codex;
     if (!c) return `<section class="screen"><p class="hint">Chargement…</p></section>`;
-    const tab = { units: Codex.unitsTab, dets: Codex.detsTab, prim: Codex.primTab, sec: Codex.secTab, core: Codex.coreTab }[c.tab];
+    if (c.tab === "compare" && !Compare.list(app).length) c.tab = "units";
+    const tab = { units: Codex.unitsTab, dets: Codex.detsTab, prim: Codex.primTab, sec: Codex.secTab, core: Codex.coreTab,
+                  compare: (app) => Compare.tab(app) }[c.tab];
     return `<section class="screen screen-codex">${Codex.tabsBar(c)}${tab.call(Codex, app, c)}</section>`;
   },
   actions() { return ""; },
@@ -147,5 +188,23 @@ const CodexActions = {
     this.render({ resetScroll: true });
   },
   codexUnit(id) { this.state.codex.unit = id; this.render(); },
+
+  // Comparateur
+  cmpToggle(uid) {
+    const c = this.state.codex, L = Compare.list(this);
+    const i = L.findIndex(x => x.fid === c.factionId && x.uid === uid);
+    if (i >= 0) L.splice(i, 1);
+    else if (L.length >= Compare.max) { this.toast(`${Compare.max} fiches au maximum : retire-en une dans l'onglet Comparer.`); return; }
+    else L.push({ fid: c.factionId, uid, ctx: c.ctx });
+    this.render();
+  },
+  cmpRemove(i) { Compare.list(this).splice(Number(i), 1); this.render(); },
+  cmpMove(arg) {
+    const [i, d] = arg.split("|").map(Number), L = Compare.list(this), j = i + d;
+    if (j < 0 || j >= L.length) return;
+    [L[i], L[j]] = [L[j], L[i]];
+    this.render();
+  },
+  cmpClear() { this.state.compare = []; this.state.codex.tab = "units"; this.render({ resetScroll: true }); },
   codexDet(id) { this.state.codex.det = id; this.render({ resetPane: "cx-det" }); }
 };

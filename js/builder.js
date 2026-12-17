@@ -450,7 +450,7 @@ const Builder = {
 
   fit() {
     const card = document.querySelector(".ucard");
-    if (!card) return;
+    if (!card || card.closest(".cmp-grid")) return;
     card.classList.remove("uc-scroll");
     let fs = 17;
     card.style.setProperty("--fs", `${fs}px`);
