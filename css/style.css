@@ -1860,3 +1860,12 @@ body { grid-template-columns: minmax(0, 1fr); }
   border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; }
 .imp-opt:hover { border-color: var(--accent); }
 .imp-opt span { color: var(--muted); font-size: 14px; }
+
+/* Historique : déroulé de partie, statistiques par détachement et par unité */
+.gf-tab td { text-align: center; }
+.gf-tab td b { display: block; font-size: 16px; color: var(--gold); }
+.gf-tab td small { color: var(--muted); font-size: 11.5px; }
+.gf-tab td.gf-tot { font-family: var(--font-display); font-size: 18px; color: var(--gold); }
+.gf-hint { margin: 4px 0 10px; font-size: 13px; }
+.htab-sub { display: block; font-size: 11.5px; color: var(--muted); }
+.hist-more-t { margin-top: 8px; }

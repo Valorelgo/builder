@@ -116,6 +116,119 @@ const History = {
 
   uniq(arr) { return [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b)); },
 
+  /* ---------- Statistiques par détachement et par unité ---------- */
+
+  // Nom lisible d'un identifiant (faction non chargée) : « lord-exultant » → « Lord Exultant »
+  pretty(id) {
+    return String(id).split("-").map(w => /^(of|the|and|with|de|du|la|le|des|d)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  },
+
+  detNamesOf(g) {
+    const a = g.army || {};
+    return Home.detNames({ detachments: a.detachments || [], factionId: g.myFaction, detachmentNames: g.detachmentNames });
+  },
+
+  unitName(fid, uid) {
+    const f = Factions.get(fid);
+    const u = f && (f.units || []).find(x => x.id === uid);
+    return u ? u.name : this.pretty(uid);
+  },
+
+  // Une partie compte une fois par détachement joué
+  detStats(games) {
+    const m = {};
+    games.filter(g => g.result && g.army).forEach(g => {
+      this.detNamesOf(g).forEach(name => {
+        const k = `${g.myFaction}|${name}`;
+        (m[k] = m[k] || { k, fid: g.myFaction, label: name, games: [] }).games.push(g);
+      });
+    });
+    return Object.values(m).map(x => ({ ...x, r: this.record(x.games) })).sort((a, b) => b.r.t - a.r.t || b.r.pv - a.r.pv);
+  },
+
+  // Une partie compte une fois par unité présente dans la liste (quel que soit le nombre d'exemplaires)
+  unitStats(games) {
+    const m = {};
+    games.filter(g => g.result && g.army).forEach(g => {
+      new Set((g.army.units || []).map(e => e.unitId)).forEach(uid => {
+        const k = `${g.myFaction}|${uid}`;
+        (m[k] = m[k] || { k, fid: g.myFaction, label: this.unitName(g.myFaction, uid), games: [] }).games.push(g);
+      });
+    });
+    return Object.values(m).map(x => ({ ...x, r: this.record(x.games) })).sort((a, b) => b.r.t - a.r.t || b.r.pv - a.r.pv);
+  },
+
+  // Tableau détachements / unités : nom (+ faction si plusieurs), parties, V/N/D, % victoires
+  armyTable(title, rows, app, key) {
+    if (!rows.length) return "";
+    const multi = new Set(rows.map(x => x.fid)).size > 1;
+    const all = !!(app.state.histAll || {})[key], max = 12;
+    const shown = all ? rows : rows.slice(0, max);
+    const fname = fid => { const f = Home.factionOf(fid); return f ? f.name : fid; };
+    return `<div class="hb"><h3>${title}</h3><table class="htab">
+      <thead><tr><th></th><th>Parties</th><th>V</th><th>N</th><th>D</th><th>% victoires</th></tr></thead>
+      <tbody>${shown.map(x => `<tr><td>${UI.esc(x.label)}${multi ? `<small class="htab-sub">${UI.esc(fname(x.fid))}</small>` : ""}</td><td>${x.r.t}</td>
+        <td class="v">${x.r.v}</td><td>${x.r.e}</td><td class="d">${x.r.d}</td><td><div class="htab-pct"><b>${x.r.pv} %</b>${this.bar(x.r)}</div></td></tr>`).join("")}</tbody></table>
+      ${rows.length > max ? `<button class="btn btn-s hist-more-t" data-action="histAll" data-arg="${key}">${all ? "Réduire" : `Voir les ${rows.length}`}</button>` : ""}</div>`;
+  },
+
+  /* ---------- Déroulé d'une partie (fiche) ---------- */
+
+  // Points par round (plafond de 15 par catégorie), PC dépensés, stratagèmes, pertes
+  flow(g) {
+    const p = g.play;
+    if (!p || !p.first) return "";
+    const fake = { state: { gameId: g.id } };
+    const last = Math.min(5, p.round || 1);
+    const rounds = Array.from({ length: last }, (_, i) => i + 1);
+    const row = (side, label) => {
+      let cum = 0;
+      const cells = rounds.map(r => {
+        const pr = Math.min(Companion.primRaw(fake, side, r), MaxPerRound), se = Math.min(Companion.secRaw(fake, side, r), MaxPerRound);
+        cum += pr + se;
+        return `<td title="${pr} primaire · ${se} secondaire"><b>${pr + se}</b><small>${pr} + ${se}</small></td>`;
+      }).join("");
+      return `<tr><td>${label}</td>${cells}<td class="gf-tot">${cum}</td></tr>`;
+    };
+    const opp = UI.esc(g.oppName || "Adversaire");
+    const log = p.log || [];
+    // Mes stratagèmes (le journal ne connaît que les miens)
+    const strats = {};
+    let myStratCp = 0;
+    log.filter(x => x.kind === "strat").forEach(x => {
+      const m = /^Stratagème (.+?) : −(\d+) PC$/.exec(x.text);
+      if (!m) return;
+      const s = strats[m[1]] || (strats[m[1]] = { n: 0, cp: 0 });
+      s.n++; s.cp += Number(m[2]); myStratCp += Number(m[2]);
+    });
+    // PC retirés à la main (ajustements négatifs) et échanges de secondaires, par camp
+    const spent = { me: 0, opp: 0 };
+    const oppName = g.oppName || "Adversaire";
+    log.filter(x => x.kind === "cp").forEach(x => {
+      let m = /^PC ajustés \((.+)\) : (-\d+) →/.exec(x.text);
+      if (m) { spent[m[1] === "Moi" ? "me" : "opp"] += -Number(m[2]); return; }
+      m = / échangée \((.+)\) : −1 PC$/.exec(x.text);
+      if (m) spent[m[1] === "Moi" ? "me" : "opp"] += 1;
+    });
+    // Mes unités détruites, avec le round (une unité remise en jeu sort de la liste)
+    const lost = [];
+    log.filter(x => x.kind === "unit").forEach(x => {
+      const d = /^Unité détruite : (.+)$/.exec(x.text), back = /^Unité remise en jeu : (.+)$/.exec(x.text);
+      if (d) lost.push({ name: d[1], r: x.r });
+      if (back) { const i = lost.map(l => l.name).lastIndexOf(back[1]); if (i >= 0) lost.splice(i, 1); }
+    });
+    const stratList = Object.entries(strats).sort((a, b) => b[1].n - a[1].n || b[1].cp - a[1].cp);
+    return `<h3 class="prep-h">Déroulé de la partie</h3>
+      <table class="htab gf-tab"><thead><tr><th></th>${rounds.map(r => `<th>Round ${r}</th>`).join("")}<th>Total</th></tr></thead>
+        <tbody>${row("me", "Moi")}${row("opp", opp)}</tbody></table>
+      <p class="hint gf-hint">Points de mission par round : primaire + secondaire (hors peinture).</p>
+      <dl class="summary">
+        <dt>Mes stratagèmes</dt><dd>${stratList.length ? `${stratList.map(([n, s]) => `${UI.esc(n)}${s.n > 1 ? ` ×${s.n}` : ""} <small>(${s.cp} PC)</small>`).join(", ")}<br><small class="muted">${myStratCp} PC dépensés en stratagèmes${spent.me ? `, ${spent.me} en autres dépenses` : ""}</small>` : "Aucun noté"}</dd>
+        <dt>PC dépensés par ${opp}</dt><dd>${spent.opp ? `${spent.opp} PC <small class="muted">(retirés avec le bouton − et échanges de secondaires)</small>` : "Aucun noté"}</dd>
+        <dt>Mes pertes</dt><dd>${lost.length ? lost.map(l => `${UI.esc(l.name)} <small>(round ${l.r})</small>`).join(", ") : "Aucune unité notée détruite"}</dd>
+      </dl>`;
+  },
+
   /* ---------- Rendu ---------- */
 
   chips(field, options, f) {
@@ -215,6 +328,7 @@ const History = {
         <dt>Mes secondaires</dt><dd>${secs("me")}</dd>
         <dt>Ses secondaires</dt><dd>${secs("opp")}</dd>
       </dl>
+      ${this.flow(g)}
       ${g.notes ? `<h3 class="prep-h">Notes de partie</h3><p class="gd-note">${UI.esc(g.notes)}</p>` : ""}
       ${g.debrief ? `<h3 class="prep-h">Bilan à chaud</h3><p class="gd-note">${UI.esc(g.debrief)}</p>` : ""}
       <h3 class="prep-h">${g.debrief ? "Modifier le bilan" : "Ajouter un bilan"}</h3>
@@ -244,6 +358,8 @@ Screens.history = {
           ${History.table("Dispositions : la mienne contre la sienne", History.breakdown(games, g => g.myDisposition && g.oppDisposition ? `${g.myDisposition}|${g.oppDisposition}` : null),
               k => k.includes("|") ? `${UI.dispoChip(k.split("|")[0])} <span class="muted">vs</span> ${UI.dispoChip(k.split("|")[1])}` : UI.esc(k))}
           ${History.primTable(History.primaryStats(games))}
+          ${History.armyTable("Avec chaque détachement", History.detStats(games), app, "dets")}
+          ${History.armyTable("Avec chaque unité dans la liste", History.unitStats(games), app, "units")}
         </div>
         ${History.secTable(History.secondaryStats(games))}
         <h3 class="hist-h">${games.length} partie${games.length > 1 ? "s" : ""}</h3>
@@ -267,6 +383,7 @@ Overlays.gameDetail = function (app) {
 /* ---------- Actions ---------- */
 
 const HistoryActions = {
+  histAll(key) { const a = this.state.histAll = this.state.histAll || {}; a[key] = !a[key]; this.render(); },
   histSet(value, el) { History.filters(this)[el.dataset.field] = value; this.render(); },
 
   histToggle(arg) {
