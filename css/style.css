@@ -1840,3 +1840,8 @@ body { grid-template-columns: minmax(0, 1fr); }
 .cu-row.is-off .cu-cost { color: #74677b; font-weight: 400; }
 .cu-row.is-off .cu-cost.is-over { color: #b0605d; }
 .cu-row.is-off .cu-add:disabled { opacity: .15; }
+
+/* Builder : annulation et shopping des figurines manquantes */
+.tb-undo { min-width: 44px; padding: 0 10px; font-size: 18px; }
+.tb-undo:disabled { opacity: .35; }
+.ol-shop { margin-top: 8px; min-height: 40px; border-color: var(--gold); color: var(--gold); }

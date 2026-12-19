@@ -265,6 +265,18 @@ const Collection = {
     return m;
   },
 
+  // Figurines manquantes pour la liste en cours, déduction faite de ce qui est déjà au shopping
+  missingToShop(app) {
+    const fid = app.faction && app.faction.id, out = [];
+    if (!fid) return out;
+    Object.entries(this.needed(app)).forEach(([id, n]) => {
+      const k = n - this.get(fid, id).owned - this.shopQty(fid, id);
+      const u = Builder.unit(app, id);
+      if (k > 0 && u) out.push({ u, qty: k });
+    });
+    return out;
+  },
+
   // Manques et part peinte de la liste en cours (null si aucune collection pour cette faction)
   listCheck(app) {
     const fid = app.faction && app.faction.id;

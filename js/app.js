@@ -45,7 +45,7 @@ const App = {
       const el = e.target.closest("[data-action]");
       if (!el || el.disabled) return;
       const fn = this.actions[el.dataset.action];
-      if (fn) fn.call(this, el.dataset.arg, el, e);
+      if (fn) this.run(el.dataset.action, fn, [el.dataset.arg, el, e]);
     });
     // Saisie de texte : met à jour l'état sans redessiner (le curseur reste en place)
     document.addEventListener("input", e => {
@@ -58,10 +58,31 @@ const App = {
       const el = e.target.closest("[data-change]");
       if (!el) return;
       const fn = this.actions[el.dataset.change];
-      if (fn) fn.call(this, el.value, el, e);
+      if (fn) this.run(el.dataset.change, fn, [el.value, el, e]);
+    });
+
+    // Ctrl+Z dans le builder (hors champ de saisie)
+    document.addEventListener("keydown", e => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || e.shiftKey) return;
+      if (this.state.screen !== "units" || e.target.closest("input, textarea, select")) return;
+      e.preventDefault();
+      this.run("builderUndo", this.actions.builderUndo, []);
     });
 
     this.render();
+  },
+
+  // Lance une action ; sur l'écran des unités, une modification de la liste devient annulable
+  run(name, fn, args) {
+    const before = this.state.screen === "units" ? BuilderUndo.snap(this.state) : null;
+    this._undoing = name === "builderUndo";
+    let r;
+    try { r = fn.apply(this, args); }
+    finally {
+      const done = () => { if (before !== null) BuilderUndo.after(this, before); this._undoing = false; };
+      if (r && typeof r.then === "function") r.then(done, done); else done();
+    }
+    return r;
   },
 
   // Repart d'une liste vierge
@@ -69,7 +90,7 @@ const App = {
     Object.assign(this.state, {
       factionId: null, points: 2000, detachments: [], disposition: null, units: [],
       focusDetachment: null, listId: null, listName: "", dirty: false, saved: false,
-      sel: null, overlay: null
+      sel: null, overlay: null, bUndo: []
     });
     this.faction = null;
     this.maxStep = 0;

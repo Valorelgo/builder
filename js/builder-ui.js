@@ -19,6 +19,8 @@ const BuilderUI = {
       </div>
       <button class="issues ${ok ? "is-ok" : ""}" data-action="openOverlay" data-arg="issues"
               aria-label="${ok ? "Liste valide" : `${issues.length} problème(s)`}">${ok ? "✓" : `! ${issues.length}`}</button>
+      <button class="btn btn-s tb-undo" data-action="builderUndo" ${(app.state.bUndo || []).length ? "" : "disabled"}
+              title="Annuler la dernière modification (Ctrl+Z)" aria-label="Annuler la dernière modification">↶</button>
       <button class="btn btn-s" data-action="openOverlay" data-arg="list">Voir la liste</button>
     </div>`;
   },
@@ -479,9 +481,15 @@ const Overlays = {
     const rows = tops.map(e => line(e, false) + Builder.leadersOf(app, e).map(l => line(l, true)).join("")).join("");
     const dets = Setup.selected(app).map(d => UI.esc(d.name)).join(", ");
     const cc = Collection.listCheck(app);
+    const toShop = Collection.missingToShop(app);
+    const nShop = toShop.reduce((n, x) => n + x.qty, 0);
+    const shopBtn = nShop ? `<button class="btn btn-s ol-shop" data-action="missingToShop"
+        title="${UI.esc(toShop.map(x => `${x.u.name} : ${x.qty}`).join(" · "))}">🛒 Ajouter les ${nShop} figurine${nShop > 1 ? "s" : ""} manquante${nShop > 1 ? "s" : ""} au shopping</button>` : "";
     const coll = cc ? `<div class="ol-coll ${cc.missing.length ? "is-short" : ""}">
         <b>${cc.pct} % peinte</b> (${cc.painted}/${cc.total} figurines) ${Collection.ptsTag(cc.ptsPct, `${cc.ptsPainted} / ${cc.pts} pts peints`)}
-        ${cc.missing.length ? `<br>Figurines manquantes : ${cc.missing.map(m => `${UI.esc(m.u.name)} (${m.owned}/${m.need})`).join(", ")}` : " · tu as toutes les figurines"}</div>` : "";
+        ${cc.missing.length ? `<br>Figurines manquantes : ${cc.missing.map(m => `${UI.esc(m.u.name)} (${m.owned}/${m.need})`).join(", ")}` : " · tu as toutes les figurines"}
+        ${shopBtn ? `<br>${shopBtn}` : cc.missing.length ? `<br><span class="muted">Les manquantes sont déjà dans ton shopping.</span>` : ""}</div>`
+      : shopBtn ? `<div class="ol-coll is-short">Aucune figurine de cette armée dans ta collection.<br>${shopBtn}</div>` : "";
     return this.wrap(`
       <div class="ov-head"><h2>${UI.esc(st.listName || "Ma liste")}</h2>
         <button class="btn btn-s" data-action="exportList" data-arg="">Exporter / imprimer</button>
@@ -558,8 +566,54 @@ const Overlays = {
 
 /* ---------- Actions ---------- */
 
+/* ---------- Annulation dans le builder ----------
+   Avant chaque action lancée depuis l'écran des unités, l'état de la liste est photographié ;
+   s'il a changé après l'action, la photo part dans une pile (60 étapes) que ↶ ou Ctrl+Z dépile. */
+const BuilderUndo = {
+  max: 60,
+  snap(st) { return JSON.stringify({ u: st.units, d: st.detachments, p: st.disposition }); },
+  after(app, before) {
+    const st = app.state;
+    if (app._undoing || st.screen !== "units" || this.snap(st) === before) return;
+    (st.bUndo = st.bUndo || []).push(before);
+    if (st.bUndo.length > this.max) st.bUndo.shift();
+    app.render();   // met à jour le bouton ↶
+  }
+};
+
 const BuilderActions = {
   noop() {},
+
+  builderUndo() {
+    const st = this.state, stack = st.bUndo || [];
+    if (!stack.length) return;
+    const s = JSON.parse(stack.pop());
+    st.units = s.u; st.detachments = s.d; st.disposition = s.p;
+    if (st.sel && st.sel.type === "entry" && !Builder.entry(this, st.sel.id)) st.sel = null;
+    st.dirty = true;
+    this.render();
+    this.toast(stack.length ? `Modification annulée (encore ${stack.length} possible${stack.length > 1 ? "s" : ""}).` : "Modification annulée.");
+  },
+
+  // Ajoute au shopping les figurines qui manquent pour la liste (en plus de ce qui y est déjà)
+  missingToShop() {
+    const fid = this.faction.id, items = Collection.missingToShop(this);
+    if (!items.length) return;
+    const before = JSON.stringify(Collection.shopping());
+    const label = this.state.listName ? `Pour « ${this.state.listName} »` : "";
+    items.forEach(({ u, qty }) => {
+      const ex = Collection.shopOf(fid, u.id)[0];
+      if (ex) ex.qty += qty; else Collection.shopAdd(fid, u.id, qty, label);
+    });
+    Store.save();
+    this.render();
+    const n = items.reduce((s, x) => s + x.qty, 0);
+    this.toast(`${n} figurine${n > 1 ? "s" : ""} ajoutée${n > 1 ? "s" : ""} au shopping (${items.length} unité${items.length > 1 ? "s" : ""}).`, () => {
+      Collection.data().shopping = JSON.parse(before);
+      Store.save();
+      this.render();
+    });
+  },
 
   openOverlay(id) { this.state.overlay = id; this.render(); },
 

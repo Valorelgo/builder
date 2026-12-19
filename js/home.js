@@ -396,7 +396,7 @@ const HomeActions = {
       detachments: [...(l.detachments || [])], disposition: l.disposition || null,
       units: JSON.parse(JSON.stringify(l.units || [])),
       focusDetachment: null, listId: l.id, listName: l.name, dirty: false, saved: false,
-      sel: null, overlay: null
+      sel: null, overlay: null, bUndo: []
     });
     await Loader.loadExtras(this);
     Setup.syncDisposition(this);
