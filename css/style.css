@@ -1833,3 +1833,10 @@ body { grid-template-columns: minmax(0, 1fr); }
   .cmp-n3 .cmp-card, .cmp-n4 .cmp-card { overflow: visible; }
 }
 @media (max-width: 700px) { .cmp-grid { grid-template-columns: minmax(0, 1fr); overflow-y: auto; } .cmp-card { overflow: visible; } }
+
+/* Catalogue : unités trop chères ou hors collection, grisées (coût visible, + bloqué) */
+.cu-row.is-off .cu-name { color: #74677b; font-weight: 400; }
+.cu-row.is-off .cu-count { opacity: .6; }
+.cu-row.is-off .cu-cost { color: #74677b; font-weight: 400; }
+.cu-row.is-off .cu-cost.is-over { color: #b0605d; }
+.cu-row.is-off .cu-add:disabled { opacity: .15; }

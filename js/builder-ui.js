@@ -71,6 +71,7 @@ const BuilderUI = {
     const st = app.state;
     const bad = new Set(issues.map(i => i.uid).filter(Boolean));
     const f = st.catFilter || "all";
+    const left = st.points - Builder.total(app);
     return UnitCategories.map(cat => {
       const units = list.filter(u => u.category === cat.id &&
         (f === "all" || (Builder.copies(app, u.id).length > 0) === (f === "taken")));
@@ -79,7 +80,12 @@ const BuilderUI = {
         const copies = Builder.copies(app, u.id);
         const why = !locked && !u._faction ? Builder.disallowed(app, u) : null;
         const coll = !locked && !why ? Collection.addBlock(app, u) : null;
-        const full = locked || !!why || !!coll || copies.length >= Builder.maxCopies(app, u);
+        const maxed = copies.length >= Builder.maxCopies(app, u);
+        const cost = Builder.nextCost(app, u);
+        // Trop cher pour les points restants : grisé, coût toujours affiché, + bloqué
+        const pricey = !locked && !why && !coll && !maxed && cost > left;
+        const full = locked || !!why || !!coll || maxed || pricey;
+        const off = coll || (pricey ? `Trop cher : ${cost} pts pour ${Math.max(0, left)} restants` : "");
         const selU = st.sel && st.sel.type === "unit" && st.sel.id === u.id ? "is-sel" : "";
         const subs = copies.map(e => {
           const selE = st.sel && st.sel.type === "entry" && st.sel.id === e.uid ? "is-sel" : "";
@@ -99,12 +105,12 @@ const BuilderUI = {
                     <span class="ce-cost">${Builder.entryCost(app, e)}</span>
                   </button>`;
         }).join("");
-        return `<div class="cu-row ${selU} ${copies.length ? "is-taken" : ""}">
+        return `<div class="cu-row ${selU} ${copies.length ? "is-taken" : ""} ${off ? "is-off" : ""}" ${off ? `title="${UI.esc(UI.cap(off))}"` : ""}>
                   <button class="cu-name" data-action="selUnit" data-arg="${u.id}">
                     ${UI.esc(u.name)}${copies.length ? `<span class="cu-count">×${copies.length}</span>` : ""}
-                    ${why || coll ? `<span class="cu-why ${coll ? "is-coll" : ""}">${UI.esc(UI.cap(why || coll))}</span>` : ""}
+                    ${why ? `<span class="cu-why">${UI.esc(UI.cap(why))}</span>` : ""}
                   </button>
-                  <span class="cu-cost">${full ? "" : Builder.nextCost(app, u)}</span>
+                  <span class="cu-cost ${pricey ? "is-over" : ""}">${locked || why || maxed ? "" : cost}</span>
                   <button class="cu-add" data-action="addUnit" data-arg="${u.id}" ${full ? "disabled" : ""}
                           aria-label="Ajouter ${UI.esc(u.name)}">+</button>
                 </div>${subs}`;
@@ -273,7 +279,9 @@ const BuilderUI = {
   },
 
   addBox(app, u) {
-    const why = Builder.disallowed(app, u) || Collection.addBlock(app, u);
+    const left = app.state.points - Builder.total(app), cost = Builder.nextCost(app, u);
+    const why = Builder.disallowed(app, u) || Collection.addBlock(app, u) ||
+      (cost > left ? `trop cher : ${cost} pts pour ${Math.max(0, left)} restants` : null);
     const full = Builder.copies(app, u.id).length >= Builder.maxCopies(app, u);
     return `<div class="uc-config">
       <button class="btn btn-primary" data-action="addUnit" data-arg="${u.id}" ${full || why ? "disabled" : ""}>
@@ -582,6 +590,8 @@ const BuilderActions = {
     if (why && !u._faction) { this.toast(`${u.name} : ${why}.`); return; }
     const coll = Collection.addBlock(this, u);
     if (coll) { this.toast(`${u.name} : ${coll}.`); return; }
+    const left = this.state.points - Builder.total(this), cost = Builder.nextCost(this, u);
+    if (cost > left) { this.toast(`${u.name} : trop cher (${cost} pts pour ${Math.max(0, left)} restants).`); return; }
     const e = { uid: Store.newId("u"), unitId: id, size: u.sizes[0].models, options: {},
                 enhancement: null, warlord: false, attachedTo: null };
     if (u.mustBeWarlord) { this.state.units.forEach(x => { x.warlord = false; }); e.warlord = true; }
