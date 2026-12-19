@@ -1845,3 +1845,18 @@ body { grid-template-columns: minmax(0, 1fr); }
 .tb-undo { min-width: 44px; padding: 0 10px; font-size: 18px; }
 .tb-undo:disabled { opacity: .35; }
 .ol-shop { margin-top: 8px; min-height: 40px; border-color: var(--gold); color: var(--gold); }
+
+/* Synchronisation par fichier partagé et import fusionné */
+.sync-banner { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--gold);
+  border-radius: 8px; background: color-mix(in srgb, var(--gold) 14%, var(--panel)); font-size: 14px; flex-shrink: 0; }
+.sync-banner b { color: var(--gold); }
+.sync-banner .btn { align-self: flex-start; }
+.sync-box { margin-top: 12px; }
+.sync-box .data-btns { flex-wrap: wrap; }
+.ok-txt { color: #8fd6a2; }
+.ok-txt b { color: var(--text); }
+.imp-choice { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.imp-opt { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; text-align: left; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; }
+.imp-opt:hover { border-color: var(--accent); }
+.imp-opt span { color: var(--muted); font-size: 14px; }

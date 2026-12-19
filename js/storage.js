@@ -28,6 +28,7 @@ const Store = {
   save() {
     try {
       this.data.savedAt = new Date().toISOString();
+      if (typeof Sync !== "undefined") Sync.onSave();   // dates des éléments modifiés (js/sync.js)
       localStorage.setItem(this.KEY, JSON.stringify(this.data));
       return true;
     } catch (e) {

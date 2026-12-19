@@ -34,7 +34,7 @@ const App = {
     };
     window.addEventListener("resize", () => { Builder.fit(); MissionCard.fit(); });
     Store.load();
-    Object.assign(this.actions, SetupActions, HomeActions, BuilderActions, FoldActions, LaunchActions, ArmyActions, CompanionActions, HistoryActions, ExportActions, PlayAbilityActions, CollectionActions, CodexActions, ListViewActions);
+    Object.assign(this.actions, SetupActions, HomeActions, BuilderActions, FoldActions, LaunchActions, ArmyActions, CompanionActions, HistoryActions, ExportActions, PlayAbilityActions, CollectionActions, CodexActions, ListViewActions, SyncActions);
     this.actions.glossary = (id, el) => Glossary.show(el);
     this.actions.toggleFullscreen = () => ScreenCtl.toggleFull();
     ScreenCtl.init(this);
@@ -60,6 +60,8 @@ const App = {
       const fn = this.actions[el.dataset.change];
       if (fn) this.run(el.dataset.change, fn, [el.value, el, e]);
     });
+
+    Sync.init(this);   // synchronisation par fichier partagé, si elle est configurée sur ce poste
 
     // Ctrl+Z dans le builder (hors champ de saisie)
     document.addEventListener("keydown", e => {

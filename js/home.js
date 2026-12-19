@@ -103,6 +103,7 @@ const Home = {
   backupWarn() {
     const d = Store.data;
     if (!d.lists.length && !d.games.length) return "";
+    if (typeof Sync !== "undefined" && Sync.status === "ok") return `<p class="muted">Synchronisation active : tes données sont enregistrées dans le fichier partagé à chaque modification.</p>`;
     const last = d.settings.lastExport;
     const days = last ? Math.floor((Date.now() - new Date(last)) / 86400000) : null;
     if (days != null && days < 30) return `<p class="muted">Dernière sauvegarde exportée : ${days === 0 ? "aujourd'hui" : `il y a ${days} jour${days > 1 ? "s" : ""}`}.</p>`;
@@ -226,6 +227,7 @@ Screens.home = {
 
     return `<section class="screen screen-home">
       <div class="home-actions">
+        ${Sync.banner()}
         <button class="home-btn" data-action="newList">
           <span class="hb-title">Créer une liste</span>
           <span class="hb-sub">Faction, format, détachements, unités</span>
@@ -251,6 +253,7 @@ Screens.home = {
             <input type="file" id="import-file" accept=".json,application/json" data-change="importData" hidden>
           </div>
         </div>
+        ${Sync.box()}
       </div>
 
       <div class="home-panel" data-pane="home-lists">
@@ -336,6 +339,22 @@ Screens.lists = {
 /* ---------- Actions ---------- */
 
 const HomeActions = {
+
+  importApply(mode) {
+    const d = this.state.pendingImport;
+    if (!d) return;
+    if (mode === "replace") {
+      if (!confirm("Remplacer définitivement toutes les données de ce poste ?")) return;
+      Store.replaceAll(d);
+    } else {
+      Store.data = Store.normalize(Sync.merge(Store.data, d, false));
+      Store.save();
+    }
+    this.state.pendingImport = null;
+    this.state.overlay = null;
+    this.render();
+    this.toast(mode === "replace" ? "Sauvegarde importée (données remplacées)." : "Sauvegarde fusionnée avec tes données.");
+  },
 
   goHome() {
     if (this.state.dirty && !confirm("Quitter sans enregistrer les modifications de ta liste ?")) return;
@@ -463,14 +482,9 @@ const HomeActions = {
     el.value = "";
     if (!file) return;
     try {
-      const d = await Store.readFile(file);
-      const msg = `Remplacer toutes tes données actuelles par cette sauvegarde ?\n` +
-        `${d.lists.length} liste(s), ${d.games.length} partie(s)` +
-        (d.collection ? `, ta collection (${Object.values(d.collection.factions || {}).reduce((n, f) => n + Object.values(f).reduce((m, r) => m + r.owned, 0), 0)} figurines)` : "") +
-        ` et tes réglages seront importés.`;
-      if (!confirm(msg)) return;
-      Store.replaceAll(d);
-      this.toast("Sauvegarde importée.");
+      // Fusionner (rien n'est effacé, la version la plus récente de chaque élément l'emporte) ou remplacer
+      this.state.pendingImport = await Store.readFile(file);
+      this.state.overlay = "importChoice";
       this.render();
     } catch (e) {
       this.toast("Ce fichier n'est pas une sauvegarde valide du Builder 40K.");

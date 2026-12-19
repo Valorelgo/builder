@@ -7,7 +7,7 @@
    du navigateur (localStorage) et ne sont jamais envoyées sur GitHub.
    ========================================================= */
 
-const VERSION = "20261209-1859";
+const VERSION = "20261219-1420";
 const CACHE = `builder40k-${VERSION}`;
 const FILES = [
   "./",
@@ -63,6 +63,7 @@ const FILES = [
   "js/screen.js",
   "js/setup.js",
   "js/storage.js",
+  "js/sync.js",
   "js/ui.js",
   "regles/stratagemes-communs.js",
   "saisons/saison-2026.js",
