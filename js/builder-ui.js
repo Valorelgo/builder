@@ -319,6 +319,8 @@ const BuilderUI = {
     const mk = this.markControl(app, u, e);
     if (mk) rows.push(mk);
     if (Builder.canLead(app, e).length) rows.push(Army.attachControl(app, e, "list"));
+    const chars = Army.charsFor(app, e);
+    if (chars.length) rows.push(Army.charsControl(app, e, chars));
     const leaders = Builder.leadersOf(app, e);
     if (leaders.length) rows.push(`<p class="cfg-led">Menée par ${leaders.map(l => `<button class="cfg-link" data-action="selEntry" data-arg="${l.uid}">${UI.esc(Builder.label(app, l))} ›</button>`).join(" ")}</p>`);
     const ledBy = e.attachedTo && Builder.entry(app, e.attachedTo);
@@ -618,6 +620,21 @@ const BuilderActions = {
   openOverlay(id) { this.state.overlay = id; this.render(); },
 
   setCatFilter(id) { this.state.catFilter = id; this.render(); },
+
+  // Depuis la fiche d'une unité : rattacher (ou détacher) un personnage
+  attachCharHere(arg) {
+    const [cuid, tuid] = arg.split("|");
+    const c = Builder.entry(this, cuid), t = Builder.entry(this, tuid);
+    if (!c || !t) return;
+    if (c.attachedTo === tuid) Army.setAttach(this, cuid, null);
+    else {
+      const block = Army.attachBlock(this, c, t);
+      if (block) { this.toast(`${Builder.label(this, c)} : ${block}.`); return; }
+      Army.setAttach(this, cuid, tuid);
+    }
+    this.state.dirty = true;
+    this.render();
+  },
 
   // « Possédées seulement » / « Peintes seulement » : un second clic désactive
   setCollLimit(id) {

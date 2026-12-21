@@ -1869,3 +1869,11 @@ body { grid-template-columns: minmax(0, 1fr); }
 .gf-hint { margin: 4px 0 10px; font-size: 13px; }
 .htab-sub { display: block; font-size: 11.5px; color: var(--muted); }
 .hist-more-t { margin-top: 8px; }
+
+/* Collection : factions favorites à côté du titre */
+.co-head-l { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-width: 0; }
+.co-favs { display: flex; flex-wrap: wrap; gap: 6px; }
+.co-fav { min-height: 36px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--fc) 55%, var(--line)); border-radius: 999px;
+  background: transparent; color: var(--fc); font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.co-fav:hover { background: color-mix(in srgb, var(--fc) 12%, transparent); }
+.co-fav.is-on { background: color-mix(in srgb, var(--fc) 25%, var(--panel-2)); border-color: var(--fc); cursor: default; }

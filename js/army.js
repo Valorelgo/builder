@@ -43,6 +43,28 @@ const Army = {
     return ctx.state.units.filter(t => t.uid !== e.uid && names.includes(Builder.unit(ctx, t.unitId).name));
   },
 
+  // Personnages de la liste qui peuvent mener ou soutenir cette unité
+  charsFor(ctx, t) {
+    return ctx.state.units.filter(c => c.uid !== t.uid && this.attachTargets(ctx, c).some(x => x.uid === t.uid));
+  },
+
+  // Fiche d'une unité : cases pour y rattacher les personnages éligibles
+  charsControl(ctx, t, chars) {
+    const rows = chars.map(c => {
+      const on = c.attachedTo === t.uid;
+      const block = !on && this.attachBlock(ctx, c, t);
+      const elsewhere = !on && c.attachedTo && Builder.entry(ctx, c.attachedTo);
+      const type = this.charType(Builder.unit(ctx, c.unitId));
+      return `<button class="emb-row ${on ? "is-on" : ""}" data-action="attachCharHere" data-arg="${c.uid}|${t.uid}"
+          aria-pressed="${on}" ${block ? `disabled title="${UI.esc(block)}"` : ""}>
+        <span class="emb-box" aria-hidden="true"></span>
+        <span class="emb-name">${UI.esc(Builder.label(ctx, c))}${type === "support" ? " <small>(soutien)</small>" : ""}
+          ${elsewhere ? `<small class="emb-where">actuellement avec ${UI.esc(Builder.label(ctx, elsewhere))}, sera déplacé</small>` : ""}
+          ${block ? `<small>${UI.esc(block)}</small>` : ""}</span></button>`;
+    }).join("");
+    return `<div class="emb"><div class="emb-head"><span class="cfg-l">Personnages rattachés</span></div>${rows}</div>`;
+  },
+
   setAttach(ctx, uid, target) {
     const e = Builder.entry(ctx, uid);
     if (!e) return;

@@ -294,6 +294,14 @@ const Collection = {
 /* ---------- Écran « Ma collection » ---------- */
 
 const CollectionScreen = {
+  // Factions favorites, en accès direct à côté du titre (la faction affichée est mise en avant)
+  favBar(fid) {
+    const favs = Collection.favs().map(id => FactionCatalog.find(f => f.id === id)).filter(Boolean);
+    if (!favs.length || (favs.length === 1 && favs[0].id === fid)) return "";
+    return `<nav class="co-favs" aria-label="Factions favorites">${favs.map(f => `<button class="co-fav ${f.id === fid ? "is-on" : ""}"
+        style="--fc:${f.color}" data-action="collFaction" data-arg="${f.id}" ${f.id === fid ? 'aria-current="true"' : ""}>★ ${UI.esc(f.name)}</button>`).join("")}</nav>`;
+  },
+
   // Contexte de faction : toutes les unités, y compris celles des fichiers auxiliaires (démons…)
   async load(app, factionId) {
     const entry = FactionCatalog.find(f => f.id === factionId && f.available !== false) ||
@@ -442,7 +450,8 @@ Screens.collection = {
       <aside class="co-side" data-pane="co-side">${facCards}
         <p class="hint co-help">Les points comptent la meilleure combinaison d'effectifs possible avec tes figurines, sans équipement payant.</p></aside>
       <div class="co-main" data-pane="co-main">
-        <div class="co-head"><h2 class="co-title" style="--fc:${(FactionCatalog.find(f => f.id === fid) || {}).color}">${UI.esc(ctx.faction.name)}</h2>
+        <div class="co-head"><div class="co-head-l"><h2 class="co-title" style="--fc:${(FactionCatalog.find(f => f.id === fid) || {}).color}">${UI.esc(ctx.faction.name)}</h2>
+          ${CollectionScreen.favBar(fid)}</div>
           <div class="co-tabs" role="tablist">
             <button role="tab" class="${c.tab !== "shop" ? "is-on" : ""}" aria-selected="${c.tab !== "shop"}" data-action="collTab" data-arg="units">Figurines</button>
             <button role="tab" class="${c.tab === "shop" ? "is-on" : ""}" aria-selected="${c.tab === "shop"}" data-action="collTab" data-arg="shop">Shopping${Collection.shopFor(fid).length ? ` <span class="co-count">${Collection.shopFor(fid).length}</span>` : ""}</button>
