@@ -39,11 +39,11 @@ const BuilderUI = {
       const warn = unlocked.has(x.keyword) ? "" :
         `<p class="cat-warn">Non autorisées : coche le détachement qui les débloque.</p>`;
       const group = this.catalogGroup(app, issues, x.units, `cat:${x.id}`, !unlocked.has(x.keyword));
-      if (f !== "all" && !group.trim()) return;
+      if ((f !== "all" || KwFilter.get(app, "build", app.faction.id)) && !group.trim()) return;
       html += `<div class="cat-extra"><h2 class="cat-extra-h">${UI.esc(x.name)}</h2>${warn}
         ${group}</div>`;
     });
-    if (!html.trim()) html = `<p class="hint cat-empty">${f === "taken"
+    if (!html.trim()) html = `<p class="hint cat-empty">${KwFilter.get(app, "build", app.faction.id) ? "Aucune unité avec ce mot-clé pour ce filtre." : f === "taken"
       ? "Aucune unité dans ta liste pour l'instant."
       : "Tu as déjà pris au moins un exemplaire de chaque unité."}</p>`;
     return html;
@@ -74,8 +74,9 @@ const BuilderUI = {
     const bad = new Set(issues.map(i => i.uid).filter(Boolean));
     const f = st.catFilter || "all";
     const left = st.points - Builder.total(app);
+    const kw = KwFilter.get(app, "build", app.faction.id);
     return UnitCategories.map(cat => {
-      const units = list.filter(u => u.category === cat.id &&
+      const units = list.filter(u => u.category === cat.id && (!kw || KwFilter.has(u, kw)) &&
         (f === "all" || (Builder.copies(app, u.id).length > 0) === (f === "taken")));
       if (!units.length) return "";
       const rows = units.map(u => {
@@ -436,7 +437,8 @@ Screens.units = {
     }
     return `<section class="screen screen-build">
       <aside class="b-side" data-pane="catalog">
-        <div class="side-tools">${BuilderUI.catFilter(app)}${UI.foldAll(app, "cat")}${BuilderUI.collLimit(app)}</div>
+        <div class="side-tools">${BuilderUI.catFilter(app)}${UI.foldAll(app, "cat")}${BuilderUI.collLimit(app)}
+          ${KwFilter.control(app, "build", app.faction.id, Builder.allUnits(app), app.faction)}</div>
         ${BuilderUI.catalog(app, issues)}</aside>
       <article class="b-detail">${card}</article>
     </section>`;

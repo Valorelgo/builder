@@ -250,3 +250,55 @@ const UI = {
       </div>`;
   }
 };
+
+
+/* =========================================================
+   FILTRE PAR MOT-CLÉ — catalogue du builder, collection, « Consulter »
+   Mots-clés proposés : ceux d'au moins 2 unités de l'armée (mais pas de toutes),
+   hors mot-clé de faction et noms d'unités. Le filtre est retenu par écran et par armée.
+   ========================================================= */
+
+const KwFilter = {
+  fr: { Infantry: "Infanterie", Character: "Personnage", Battleline: "Ligne", Vehicle: "Véhicule", Monster: "Monstre",
+        Mounted: "Monté", Transport: "Transport", "Dedicated Transport": "Transport assigné", Aircraft: "Aéronef",
+        Swarm: "Nuée", Walker: "Marcheur", Daemon: "Démon", Fly: "Vol", Beast: "Bête", Beasts: "Bêtes",
+        "Epic Hero": "Héros épique", Titanic: "Titanesque", Smoke: "Fumigènes", Frame: "Châssis" },
+  label(k) { return this.fr[k] || k; },
+  has(u, k) { const l = k.toLowerCase(); return (u.keywords || []).some(x => x.toLowerCase() === l); },
+
+  options(units, faction) {
+    const names = new Set(units.map(u => u.name.toLowerCase()));
+    const fk = String((faction && faction.keyword) || "").toLowerCase();
+    const count = {};
+    units.forEach(u => new Set((u.keywords || []).map(k => k.trim())).forEach(k => { count[k] = (count[k] || 0) + 1; }));
+    return Object.entries(count)
+      .filter(([k, n]) => n >= 2 && n < units.length && k.toLowerCase() !== fk && !names.has(k.toLowerCase()))
+      .map(([k, n]) => ({ k, n })).sort((a, b) => this.label(a.k).localeCompare(this.label(b.k), "fr"));
+  },
+
+  get(app, scope, fid) {
+    const f = (app.state.kwFilter || {})[scope];
+    return f && f.fid === fid ? f.k : null;
+  },
+
+  apply(units, k) { return k ? units.filter(u => this.has(u, k)) : units; },
+
+  control(app, scope, fid, units, faction) {
+    const opts = this.options(units, faction);
+    if (!opts.length) return "";
+    const cur = this.get(app, scope, fid);
+    return `<label class="kw-filter ${cur ? "is-on" : ""}"><span>Mot-clé</span>
+      <select data-change="setKwFilter" data-scope="${scope}" data-fid="${UI.esc(fid)}">
+        <option value="">Tous</option>${opts.map(o => `<option value="${UI.esc(o.k)}" ${o.k === cur ? "selected" : ""}>${UI.esc(this.label(o.k))} (${o.n})</option>`).join("")}
+      </select>${cur ? `<button class="kw-clear" data-action="clearKwFilter" data-arg="${scope}" aria-label="Retirer le filtre">✕</button>` : ""}</label>`;
+  }
+};
+
+const KwFilterActions = {
+  setKwFilter(value, el) {
+    const f = this.state.kwFilter = this.state.kwFilter || {};
+    if (value) f[el.dataset.scope] = { fid: el.dataset.fid, k: value }; else delete f[el.dataset.scope];
+    this.render({ resetScroll: true });
+  },
+  clearKwFilter(scope) { if (this.state.kwFilter) delete this.state.kwFilter[scope]; this.render({ resetScroll: true }); }
+};

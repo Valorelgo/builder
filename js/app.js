@@ -34,7 +34,7 @@ const App = {
     };
     window.addEventListener("resize", () => { Builder.fit(); MissionCard.fit(); });
     Store.load();
-    Object.assign(this.actions, SetupActions, HomeActions, BuilderActions, FoldActions, LaunchActions, ArmyActions, CompanionActions, HistoryActions, ExportActions, PlayAbilityActions, CollectionActions, CodexActions, ListViewActions, SyncActions);
+    Object.assign(this.actions, SetupActions, HomeActions, BuilderActions, FoldActions, LaunchActions, ArmyActions, CompanionActions, HistoryActions, ExportActions, PlayAbilityActions, CollectionActions, CodexActions, ListViewActions, SyncActions, KwFilterActions);
     this.actions.glossary = (id, el) => Glossary.show(el);
     this.actions.toggleFullscreen = () => ScreenCtl.toggleFull();
     ScreenCtl.init(this);

@@ -440,10 +440,12 @@ Screens.collection = {
       const us = list.filter(u => u.category === cat.id);
       return us.length ? `<h3 class="co-cat">${UI.esc(cat.label)}</h3>` + us.map(row).join("") : "";
     }).join("");
-    const mine = units.filter(u => Collection.get(fid, u.id).owned > 0);
-    const others = units.filter(u => !(Collection.get(fid, u.id).owned > 0));
-    const rows = (mine.length ? byCat(mine)
-        : `<p class="hint co-none">Aucune figurine saisie pour cette faction : augmente « Possédées » sur une unité ci-dessous pour la faire remonter ici.</p>`) +
+    const kw = KwFilter.get(app, "coll", fid);
+    const shownUnits = KwFilter.apply(units, kw);
+    const mine = shownUnits.filter(u => Collection.get(fid, u.id).owned > 0);
+    const others = shownUnits.filter(u => !(Collection.get(fid, u.id).owned > 0));
+    const rows = `<div class="co-tools">${KwFilter.control(app, "coll", fid, units, ctx.faction)}</div>` + (mine.length ? byCat(mine)
+        : kw ? `<p class="hint co-none">Aucune figurine possédée avec ce mot-clé.</p>` : `<p class="hint co-none">Aucune figurine saisie pour cette faction : augmente « Possédées » sur une unité ci-dessous pour la faire remonter ici.</p>`) +
       (others.length ? `<div class="co-unowned"><h2 class="co-unowned-h">Non possédées <span class="pill">${others.length}</span></h2>${byCat(others)}</div>` : "");
 
     return `<section class="screen screen-coll">

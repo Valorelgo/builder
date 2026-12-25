@@ -67,8 +67,16 @@ const Codex = {
     const tabs = CodexTabs.concat(nCmp ? [{ id: "compare", label: `Comparer <span class="cf-n">${nCmp}</span>` }] : []);
     return `<div class="cx-bar">
       <div class="seg cx-tabs">${tabs.map(t => `<button class="${c.tab === t.id ? "is-on" : ""}" data-action="codexTab" data-arg="${t.id}">${t.label}</button>`).join("")}</div>
-      ${pick}
+      ${(c.tab === "units" || c.tab === "dets") ? this.favBar(c) : ""}${pick}
     </div>`;
+  },
+
+  // Armées favorites, en accès direct (même principe que la collection)
+  favBar(c) {
+    const favs = Armies.favs().map(id => Armies.get(id)).filter(a => a && a.level !== "vide");
+    if (!favs.length || (favs.length === 1 && favs[0].id === c.factionId)) return "";
+    return `<nav class="co-favs cx-favs" aria-label="Armées favorites">${favs.map(a => `<button class="co-fav ${a.id === c.factionId ? "is-on" : ""}"
+        style="--fc:${a.color}" data-action="codexFaction" data-arg="${a.id}" ${a.id === c.factionId ? 'aria-current="true"' : ""}>★ ${UI.esc(a.name)}</button>`).join("")}</nav>`;
   },
 
   unitsTab(app, c) {
@@ -81,10 +89,12 @@ const Codex = {
         <div class="data-btns"><button class="btn btn-primary" data-action="codexTab" data-arg="dets">Voir ses détachements</button>
         <button class="btn" data-action="openArmyPicker" data-arg="codex">Choisir une autre armée</button></div></div></div>`;
     }
-    const sel = Builder.unit(ctx, c.unit) || units[0];
+    const kw = KwFilter.get(app, "codex", c.factionId);
+    const shown = KwFilter.apply(units, kw);
+    const sel = Builder.unit(ctx, c.unit) || shown[0] || units[0];
     c.unit = sel.id;
-    const list = UnitCategories.map(cat => {
-      const us = units.filter(u => u.category === cat.id);
+    const list = KwFilter.control(app, "codex", c.factionId, units, ctx.faction) + UnitCategories.map(cat => {
+      const us = shown.filter(u => u.category === cat.id);
       if (!us.length) return "";
       return `<h3 class="cx-cat">${UI.esc(cat.label)}</h3>` + us.map(u => `<button class="cx-item ${u.id === sel.id ? "is-on" : ""}"
         data-action="codexUnit" data-arg="${u.id}">${UI.esc(u.name)}${Compare.has(app, c.factionId, u.id) ? ' <i class="cmp-mark" title="Dans la comparaison">⇄</i>' : ""}${u._faction ? `<small>${UI.esc(u._faction)}</small>` : ""}<span>${u.sizes[0].costs[0].pts}</span></button>`).join("");
