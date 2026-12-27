@@ -164,7 +164,9 @@ const Collection = {
   logPainted(factionId, u, delta) {
     if (!delta) return;
     const log = this.data().log, day = new Date().toISOString().slice(0, 10);
-    const last = log.find(x => x.auto && x.factionId === factionId && x.unitId === u.id && x.date.slice(0, 10) === day);
+    // Figurines « dé-peintes » : on corrige l'entrée du jour, sinon la plus récente de cette unité
+    const mine = x => x.auto && x.factionId === factionId && x.unitId === u.id;
+    const last = log.find(x => mine(x) && x.date.slice(0, 10) === day) || (delta < 0 ? log.find(mine) : null);
     if (last) {
       last.count += delta;
       if (last.count <= 0) log.splice(log.indexOf(last), 1);

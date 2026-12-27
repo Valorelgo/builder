@@ -10,7 +10,8 @@
      (Store.data.sync.dead) pour que la suppression se propage ;
    - à la synchro, le builder lit le fichier, garde pour chaque élément la version
      la plus récente (la sienne ou celle du fichier), puis réécrit le fichier ;
-   - le journal de peinture est fusionné (aucune entrée perdue).
+   - chaque entrée du journal de peinture est un élément à part : une entrée
+     supprimée ou corrigée sur un poste l'est aussi sur les autres.
 
    Le fichier choisi est retenu dans la mémoire du navigateur (IndexedDB).
    Chrome demande de réautoriser l'accès après un redémarrage : un bandeau le rappelle.
@@ -40,6 +41,7 @@ const Sync = {
     Object.entries(c.factions || {}).forEach(([f, v]) => { m[`coll:${f}`] = v; });
     if (c.favs) m["coll-favs"] = c.favs;
     if (c.shopping) m["shop"] = c.shopping;
+    (c.log || []).forEach((x, i) => { m[`log:${x.id || `${x.date}|${i}`}`] = x; });
     Object.keys(c).forEach(k => { if (!["factions", "favs", "shopping", "log"].includes(k)) m[`collx:${k}`] = c[k]; });
     if (d.settings) m["settings"] = d.settings;
     Object.keys(d).forEach(k => { if (!this.SKIP.has(k)) m[`top:${k}`] = d[k]; });
@@ -47,9 +49,9 @@ const Sync = {
   },
 
   // Reconstruit une sauvegarde à partir des éléments
-  assemble(units, log, sync) {
+  assemble(units, sync) {
     const d = { version: Store.VERSION, lists: [], games: [], settings: { scenarios: {} },
-                collection: { factions: {}, log: log || [], favs: [], shopping: [] }, sync };
+                collection: { factions: {}, log: [], favs: [], shopping: [] }, sync };
     Object.entries(units).forEach(([k, v]) => {
       const i = k.indexOf(":"), type = i < 0 ? k : k.slice(0, i), id = i < 0 ? "" : k.slice(i + 1);
       if (type === "list") d.lists.push(v);
@@ -57,10 +59,12 @@ const Sync = {
       else if (type === "coll") d.collection.factions[id] = v;
       else if (type === "coll-favs") d.collection.favs = v;
       else if (type === "shop") d.collection.shopping = v;
+      else if (type === "log") d.collection.log.push(v);
       else if (type === "collx") d.collection[id] = v;
       else if (type === "settings") d.settings = v;
       else if (type === "top") d[id] = v;
     });
+    d.collection.log.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
     return d;
   },
 
@@ -68,6 +72,7 @@ const Sync = {
   innerDate(k, v) {
     if (k.startsWith("list:")) return v.updated || v.created || this.EPOCH;
     if (k.startsWith("game:")) return v.updated || v.date || this.EPOCH;
+    if (k.startsWith("log:")) return v.date || this.EPOCH;
     return this.EPOCH;
   },
 
@@ -122,14 +127,7 @@ const Sync = {
       if (isDead) { if (t) dead[k] = t; }
       else { out[k] = v; stamps[k] = t || this.EPOCH; }
     });
-    // Journal de peinture : réunion des deux, sans doublon, par date
-    const seen = new Set(), log = [];
-    [...((local.collection || {}).log || []), ...((remote.collection || {}).log || [])].forEach(x => {
-      const id = x.id || JSON.stringify(x);
-      if (!seen.has(id)) { seen.add(id); log.push(x); }
-    });
-    log.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-    return this.assemble(out, log, { stamps, dead });
+    return this.assemble(out, { stamps, dead });
   },
 
   // Remplace les données locales par la fusion, sans redater les éléments
