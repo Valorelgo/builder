@@ -1072,9 +1072,11 @@ button.brand { border: 0; background: transparent; padding: 0; }
 .dv-close, .dv-rot { min-height: 40px; white-space: nowrap; }
 @media (max-width: 640px) { .dv-hint { display: none; } }
 .dv-scroll { flex: 1; min-height: 0; overflow: hidden; display: grid; place-items: center; touch-action: none; }
-.dv-img { max-width: 100vw; max-height: calc(100vh - 54px); display: block; cursor: zoom-in; user-select: none; -webkit-user-drag: none; background: #fff; }
+.dv-wrap { position: relative; flex: none; cursor: zoom-in; }
+.dv-img { position: absolute; display: block; max-width: none; max-height: none; transform-origin: center center;
+  user-select: none; -webkit-user-drag: none; background: #fff; }
 .dv.is-zoom .dv-scroll { overflow: auto; display: block; touch-action: pan-x pan-y; }
-.dv.is-zoom .dv-img { max-width: none; max-height: none; width: auto; cursor: zoom-out; }
+.dv.is-zoom .dv-wrap { cursor: zoom-out; }
 .dv.is-zoom .dv-hint { visibility: hidden; }
 
 /* ---------- Embarquement dans les transports ---------- */
@@ -1889,3 +1891,15 @@ body { grid-template-columns: minmax(0, 1fr); }
 /* Consulter : armées favorites dans la barre du haut */
 .cx-favs { margin-left: auto; }
 .cx-favs + .cx-fac-btn { margin-left: 0; }
+
+/* Compagnon : encadré des Seigneurs de Guerre repliable */
+.wl-h { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit;
+  font: inherit; font-weight: 700; font-size: 15px; text-align: left; cursor: pointer; }
+.wl-h > span:first-child { flex: 1; }
+.wl-sum { font-size: 12.5px; font-weight: 400; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.wl-box.is-closed { padding-top: 6px; padding-bottom: 6px; }
+/* Compagnon : les deux missions primaires côte à côte */
+.pri-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pri-col { min-height: 0; overflow-y: auto; }
+.pri-col .mcard { --fs: 15px; }
+@media (max-width: 860px) { .pri-split { grid-template-columns: 1fr; overflow-y: auto; } .pri-col { overflow: visible; } }

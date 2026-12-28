@@ -116,7 +116,9 @@ const Home = {
 
   // Listes regroupées par faction, dans l'ordre du catalogue (archived : les listes archivées seulement)
   grouped(archived = false) {
-    const lists = Store.data.lists.filter(l => !!l.archived === archived).sort((a, b) => (b.updated || "").localeCompare(a.updated || ""));
+    // Par format (points décroissants), puis les plus récemment créées en premier
+    const lists = Store.data.lists.filter(l => !!l.archived === archived)
+      .sort((a, b) => (Number(b.points) || 0) - (Number(a.points) || 0) || (b.created || b.updated || "").localeCompare(a.created || a.updated || ""));
     const groups = FactionCatalog.map(f => ({ faction: f, lists: lists.filter(l => l.factionId === f.id) }))
       .filter(g => g.lists.length);
     const orphans = lists.filter(l => !this.factionOf(l.factionId));

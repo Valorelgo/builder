@@ -177,6 +177,7 @@ Screens.launch = {
 
         <div class="field"><span class="field-label">Ton rôle</span>
           <div class="seg-big">${roleBtns}</div></div>
+        <!--opp-dets-->
       </div>
 
       <div class="lc-col lc-mission">${MissionCard.render(theirs, {

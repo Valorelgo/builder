@@ -59,7 +59,6 @@ const Deployments = {
 const DeployViewer = {
   el: null,
   angle: null,
-  urls: [],
   getAngle() {
     if (this.angle === null) {
       let a = 0;
@@ -72,24 +71,21 @@ const DeployViewer = {
     this.angle = a;
     try { localStorage.setItem("b40k-carte-rotation", String(a)); } catch (e) { /* stockage indisponible */ }
   },
-  // Dessine l'image d'origine tournée dans un canevas et renvoie l'adresse de la version tournée
-  rotate(orig, angle, done) {
-    if (!angle) return done(orig.src);
-    const w = orig.naturalWidth, h = orig.naturalHeight, side = angle % 180 !== 0;
-    const c = document.createElement("canvas");
-    c.width = side ? h : w; c.height = side ? w : h;
-    const ctx = c.getContext("2d");
-    ctx.translate(c.width / 2, c.height / 2);
-    ctx.rotate(angle * Math.PI / 180);
-    ctx.drawImage(orig, -w / 2, -h / 2);
-    try {
-      c.toBlob(b => {
-        if (!b) return done(null);
-        const u = URL.createObjectURL(b);
-        this.urls.push(u);
-        done(u);
-      }, "image/jpeg", 0.92);
-    } catch (e) { done(null); }   // image d'une autre origine : rotation impossible
+  // Rotation et zoom par CSS : le canevas est refusé quand le builder est ouvert depuis le disque
+  // (image « d'une autre origine » pour Chrome), d'où l'ancien bouton Pivoter sans effet.
+  // .dv-wrap a la taille de l'image tournée ; l'image y est centrée puis tournée autour de son centre.
+  layout(v) {
+    const img = v.querySelector(".dv-img"), wrap = v.querySelector(".dv-wrap"), box = v.querySelector(".dv-scroll");
+    const w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) return;
+    const a = this.getAngle(), side = a % 180 !== 0;
+    const rw = side ? h : w, rh = side ? w : h;
+    const fit = Math.min(box.clientWidth / rw, box.clientHeight / rh);
+    const s = v.classList.contains("is-zoom") ? fit * 2 : fit;
+    wrap.style.width = `${rw * s}px`; wrap.style.height = `${rh * s}px`;
+    img.style.width = `${w * s}px`; img.style.height = `${h * s}px`;
+    img.style.left = `${(rw - w) * s / 2}px`; img.style.top = `${(rh - h) * s / 2}px`;
+    img.style.transform = a ? `rotate(${a}deg)` : "";
   },
   open(src, title, alt) {
     this.close();
@@ -99,28 +95,17 @@ const DeployViewer = {
         <span class="dv-hint">Touche l'image pour zoomer</span>
         <button class="btn btn-s dv-rot" type="button" title="Pivoter d'un quart de tour">↻ Pivoter</button>
         <button class="btn btn-s dv-close" type="button">Fermer ✕</button></div>
-      <div class="dv-scroll"><img class="dv-img" alt=""></div>`;
+      <div class="dv-scroll"><div class="dv-wrap"><img class="dv-img" alt=""></div></div>`;
     v.querySelector(".dv-title").textContent = title || "";
-    const img = v.querySelector(".dv-img");
-    // L'image d'origine est chargée à part ; l'écran affiche sa version tournée
-    const orig = new Image();
-    const show = () => {
-      v.classList.remove("is-zoom"); img.style.height = "";
-      this.rotate(orig, this.getAngle(), u => {
-        if (u) img.src = u;
-        else { img.src = orig.src; v.querySelector(".dv-rot").hidden = true; }
-      });
-    };
-    orig.onload = show;
-    orig.onerror = () => {
-      if (alt && orig.src.indexOf(alt) < 0) orig.src = alt;
-      else { img.src = src; v.querySelector(".dv-rot").hidden = true; }
-    };
-    orig.src = src;
+    const img = v.querySelector(".dv-img"), wrap = v.querySelector(".dv-wrap");
+    img.onload = () => this.layout(v);
+    img.onerror = () => { if (alt && img.src.indexOf(alt) < 0) img.src = alt; };
+    img.src = src;
     v.querySelector(".dv-rot").onclick = () => {
-      if (!orig.naturalWidth) return;
+      if (!img.naturalWidth) return;
       this.setAngle((this.getAngle() + 90) % 360);
-      show();
+      v.classList.remove("is-zoom");
+      this.layout(v);
     };
     const box = v.querySelector(".dv-scroll");
     v.querySelector(".dv-close").onclick = () => this.close();
@@ -140,21 +125,20 @@ const DeployViewer = {
     const stop = () => { drag = null; };
     box.addEventListener("pointerup", stop);
     box.addEventListener("pointerleave", stop);
-    img.addEventListener("click", e => {
+    // Zoom ×2 autour du point touché (coordonnées prises sur l'image tournée, c'est-à-dire .dv-wrap)
+    wrap.addEventListener("click", e => {
       if (moved) return;
-      const r = img.getBoundingClientRect();
+      const r = wrap.getBoundingClientRect();
       const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
-      const zoom = !v.classList.contains("is-zoom");
-      v.classList.toggle("is-zoom", zoom);
-      if (zoom) {
-        const fitH = r.height;
-        img.style.height = `${fitH * 2}px`;
-        requestAnimationFrame(() => {
-          box.scrollLeft = fx * img.offsetWidth - box.clientWidth / 2;
-          box.scrollTop = fy * img.offsetHeight - box.clientHeight / 2;
-        });
-      } else img.style.height = "";
+      v.classList.toggle("is-zoom");
+      this.layout(v);
+      if (v.classList.contains("is-zoom")) requestAnimationFrame(() => {
+        box.scrollLeft = fx * wrap.offsetWidth - box.clientWidth / 2;
+        box.scrollTop = fy * wrap.offsetHeight - box.clientHeight / 2;
+      });
     });
+    this.resize = () => this.layout(v);
+    window.addEventListener("resize", this.resize);
     this.key = e => { if (e.key === "Escape") this.close(); };
     document.addEventListener("keydown", this.key);
     document.body.appendChild(v);
@@ -164,6 +148,6 @@ const DeployViewer = {
     if (!this.el) return;
     this.el.remove(); this.el = null;
     document.removeEventListener("keydown", this.key);
-    this.urls.forEach(u => URL.revokeObjectURL(u)); this.urls = [];
+    window.removeEventListener("resize", this.resize);
   }
 };

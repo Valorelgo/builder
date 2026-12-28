@@ -476,7 +476,8 @@ if (typeof App !== "undefined") Object.assign(App.actions, ArmyRefActions);
           ${Armies.detChips(f, chosen, Armies.pointsOf(src))}</div>`;
       }
     }
-    const anchor = `<div class="field"><span class="field-label">Sa disposition</span>`;
+    // Ses détachements : sous la mise en place et le rôle (souvent choisis avant de connaître ses détachements)
+    const anchor = html.includes("<!--opp-dets-->") ? "<!--opp-dets-->" : `<div class="field"><span class="field-label">Sa disposition</span>`;
     if (block && html.includes(anchor)) html = html.replace(anchor, block + anchor);
     // Dispositions impossibles avec ses détachements : grisées
     if (avail && avail.length) {

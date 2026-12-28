@@ -162,7 +162,13 @@ const Companion = {
     const oppBox = `<p class="trk-hint"><b>${opp}</b></p><div class="trk-opts">${tg("opp", "on", W.opp.on, `Le Seigneur de Guerre de ${opp} génère des PC`)}
         ${W.opp.on ? tg("opp", "reserve", W.opp.reserve, "En réserve / pas sur la table") + tg("opp", "dead", W.opp.dead, "Détruit") : ""}</div>
       ${W.opp.on && (W.opp.dead || W.opp.reserve) ? `<p class="trk-hint warn-txt">${W.opp.dead ? "Détruit" : "Pas sur la table"} : pas de PC pour ${opp} au prochain round.</p>` : ""}`;
-    return `<div class="trk wl-box"><div class="trk-h">PC des Seigneurs de Guerre</div>${me}${oppBox}</div>`;
+    // Encadré replié par défaut : la ligne de titre résume l'état
+    const open = !!(app.state.match && app.state.match.wlOpen);
+    const sum = [mine.names.length ? `Moi ${p.destroyed[mine.e.uid] || W.me.reserve ? "✗" : "+1"}` : "",
+      W.opp.on ? `${opp} ${W.opp.dead || W.opp.reserve ? "✗" : "+1"}` : `${opp} : non`].filter(Boolean).join(" · ");
+    return `<div class="trk wl-box ${open ? "" : "is-closed"}"><button class="trk-h wl-h" data-action="wlFold" aria-expanded="${open}">
+        <span>PC des Seigneurs de Guerre</span><span class="wl-sum">${sum}</span><span class="chev-r" aria-hidden="true">${open ? "▾" : "▸"}</span></button>
+      ${open ? me + oppBox : ""}</div>`;
   },
 
   turnLabel(app, p) {
@@ -315,6 +321,7 @@ const Companion = {
         <button class="btn ${m.armyOpen ? "is-on" : ""}" data-action="armyToggle">Armée</button>
         <button class="btn ${m.rulesOpen ? "is-on" : ""}" data-action="rulesToggle">Règles</button>
         <button class="btn" data-action="openOverlay" data-arg="allStrats" title="Tous les stratagèmes de la liste">Stratagèmes</button>
+        ${!p.first || p.round === 1 ? `<button class="btn ${app.state.overlay === "primaries" ? "is-on" : ""}" data-action="openOverlay" data-arg="primaries" title="Les deux missions primaires, round par round">Primaires</button>` : ""}
         <button class="btn" data-action="openOverlay" data-arg="journal">Journal</button>
         <button class="btn" data-action="matchUndo" ${m.undo && m.undo.length ? "" : "disabled"} title="Annuler la dernière action">↶</button>
         <button class="btn" data-action="openOverlay" data-arg="matchMenu" aria-label="Menu">⋯</button>
@@ -838,6 +845,15 @@ Overlays.secCard = function (app) {
     </div></div>`, "ov-narrow");
 };
 
+// Les deux missions primaires côte à côte (déploiement et 1er round : le reste de l'écran est verrouillé)
+Overlays.primaries = function (app) {
+  const g = Companion.game(app);
+  const col = (side, who) => `<div class="pri-col">${MissionCard.render(side === "me" ? g.myMission : g.oppMission,
+    { who, data: Companion.mission(g, side) })}</div>`;
+  return this.wrap(`<div class="ov-head"><h2>Missions primaires</h2><button class="btn btn-s" data-action="closeOverlay">Fermer</button></div>
+    <div class="pri-split">${col("me", "Ta mission")}${col("opp", `Mission de ${g.oppName || "l'adversaire"}`)}</div>`, "ov-full");
+};
+
 Overlays.missionCard = function (app) {
   const g = Companion.game(app), side = app.state.missionView;
   return this.wrap(`<div class="ov-head"><span></span><button class="btn btn-s" data-action="closeOverlay">Fermer</button></div>
@@ -944,6 +960,8 @@ const CompanionActions = {
       Companion.log(p, "cp", `PC ajustés (${who}) : ${Number(d) > 0 ? "+" : ""}${d} → ${p.cp[side]} PC`);
     });
   },
+
+  wlFold() { const m = this.state.match; m.wlOpen = !m.wlOpen; this.render(); },
 
   // Seigneurs de Guerre : génère des PC (adversaire), en réserve, détruit (adversaire)
   wlToggle(arg) {
