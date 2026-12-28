@@ -39,7 +39,10 @@ const Companion = {
   async open(app, id) {
     const g = Store.data.games.find(x => x.id === id);
     if (!g) return;
-    if (!g.play) g.play = this.newPlay();
+    if (!g.play) {
+      g.play = this.newPlay();
+      if (g.oppWlCP) this.wl(g.play).opp.on = true;   // indiqué au lancement de la partie
+    }
     // Parties commencées avant l'ajout des PdV de peinture : comptés aussi tant qu'elles ne sont pas finies
     if (!g.play.finished && g.play.battleReady == null) g.play.battleReady = true;
     const entry = FactionCatalog.find(f => f.id === g.myFaction);

@@ -177,6 +177,10 @@ Screens.launch = {
 
         <div class="field"><span class="field-label">Ton rôle</span>
           <div class="seg-big">${roleBtns}</div></div>
+
+        <div class="field"><span class="field-label">Son Seigneur de Guerre génère 1 PC par round ?</span>
+          <div class="seg-big">${[[true, "Oui"], [false, "Non"]].map(([v, label]) =>
+            `<button class="role-btn ${L.oppWlCP === v ? "is-on" : ""}" data-action="setOppWl" data-arg="${v ? 1 : 0}" aria-pressed="${L.oppWlCP === v}">${label}</button>`).join("")}</div></div>
         <!--opp-dets-->
       </div>
 
@@ -234,7 +238,7 @@ const LaunchActions = {
 
   // Les infos de la partie précédente sont reprises par défaut : ce bouton les efface
   resetOpp() {
-    Object.assign(this.state.launch, { oppName: "", oppFaction: "", oppDisposition: null, deployment: null, role: null, otherArmy: false });
+    Object.assign(this.state.launch, { oppName: "", oppFaction: "", oppDisposition: null, deployment: null, role: null, otherArmy: false, oppWlCP: null });
     this.render();
     this.toast("Infos de l'adversaire effacées.");
   },
@@ -248,6 +252,13 @@ const LaunchActions = {
 
   setRole(id) {
     this.state.launch.role = id;
+    this.render();
+  },
+
+  // Seigneur de Guerre adverse générant des PC : repris dans l'encadré du compagnon
+  setOppWl(v) {
+    const L = this.state.launch, on = v === "1";
+    L.oppWlCP = L.oppWlCP === on ? null : on;
     this.render();
   },
 
@@ -327,6 +338,7 @@ const LaunchActions = {
       oppName: L.oppName.trim(), oppFaction: L.oppFaction.trim() || "Inconnue",
       oppDisposition: L.oppDisposition,
       role: L.role,
+      oppWlCP: L.oppWlCP === true,
       myMission: Scenarios.get(L.myDisposition, L.oppDisposition),
       oppMission: Scenarios.get(L.oppDisposition, L.myDisposition),
       season: Season.id,
