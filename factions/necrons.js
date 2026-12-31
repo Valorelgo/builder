@@ -886,6 +886,8 @@ Factions.register({
           kind: "optimisation",
           requires: [["Overlord"], ["Catacomb Command Barge"]],   // « Console de Commandement ou Tétrarque » : à confirmer
           grantsKeywords: ["Destroyer Cult"],
+          statMods: [{ stat: "M", add: 2, unit: true }],   // calculés sur les fiches
+          weaponMods: [{ type: "melee", A: 2 }],
           text: "Le porteur a le mot-clé DESTROYER CULT. Ajoutez 2\" au Mouvement des figurines de l'unité du porteur, et ajoutez 2 aux Attaques des armes de mêlée du porteur."
         },
         {
@@ -904,6 +906,7 @@ Factions.register({
           requires: [["Cryptek"]],
           grantsKeywords: ["Destroyer Cult"],
           grantsLeaderOf: ["Skorpekh Destroyers", "Lokhust Destroyers", "Ophydian Destroyers", "Lokhust Heavy Destroyers"],
+          statMods: [{ stat: "M", add: 3 }],
           text: "Le porteur a le mot-clé DESTROYER CULT. Ajoutez 3\" à son Mouvement. Le porteur peut mener (Appui) des Skorpekh Destroyers, Lokhust Destroyers, Ophydian Destroyers et Lokhust Heavy Destroyers."
         }
       ],

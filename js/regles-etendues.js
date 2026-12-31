@@ -68,6 +68,14 @@
                         unique dans l'armée, compte dans la limite
                         d'optimisations
      allowEpic: true    autorisée sur un EPIC HERO
+     statMods: [{ stat, add, unit? }]
+                        caractéristique modifiée sur la fiche du porteur ;
+                        avec unit: true, aussi sur celles de son unité
+                        (unité menée et autres personnages rattachés)
+     weaponMods: [{ type?, A?, S?, AP?, D? }]
+                        caractéristiques des armes du porteur seulement
+                        (ex. Ankh de Destroyer : +2" de M à l'unité,
+                        +2 A aux armes de mêlée du porteur)
    Suivis en partie (faction.trackers ou detachment.tracker)
      type: "reserve"    stock de pions : perPoints, refill
                         ("round" ou "bataille"), bonus
@@ -181,6 +189,31 @@ Builder.view = function (app, u, e) {
       }));
     }
   });
+  // Optimisations : caractéristiques (statMods) et armes du porteur (weaponMods)
+  if (e) {
+    const bumpStat = m => {
+      if (v.stats[m.stat] == null) return;
+      v.stats[m.stat] = this.bump(v.stats[m.stat], m.add);
+      v._mods[m.stat] = true;
+    };
+    const own = e.enhancement && this.enh(app, e.enhancement);
+    if (own) {
+      (own.enh.statMods || []).forEach(bumpStat);
+      (own.enh.weaponMods || []).forEach(wm => v.weapons.forEach(w => {
+        if (wm.type && w.type !== wm.type) return;
+        w.profiles.forEach(p => ["A", "S", "AP", "D"].forEach(k => {
+          if (wm[k]) { p[k] = this.bump(p[k], wm[k]); (p.modded = p.modded || {})[k] = true; }
+        }));
+      }));
+    }
+    // « L'unité du porteur » : l'unité menée et tous les personnages qui lui sont rattachés
+    const root = (e.attachedTo && this.entry(app, e.attachedTo)) || e;
+    [root, ...app.state.units.filter(x => x.attachedTo === root.uid)].forEach(m => {
+      if (m.uid === e.uid) return;
+      const en = m.enhancement && this.enh(app, m.enhancement);
+      if (en) (en.enh.statMods || []).filter(sm => sm.unit).forEach(bumpStat);
+    });
+  }
   v._extraKw = this.extraKeywords(app, u, e);
   return v;
 };
