@@ -10,6 +10,7 @@ const CodexTabs = [
   { id: "units", label: "Unités" },
   { id: "dets", label: "Détachements" },
   { id: "prim", label: "Missions primaires" },
+  { id: "maps", label: "Cartes" },
   { id: "sec", label: "Missions secondaires" },
   { id: "core", label: "Stratagèmes de base" }
 ];
@@ -137,8 +138,29 @@ const Codex = {
     return `<div class="cx-scroll" data-pane="cx-prim">${DispositionOrder.map(d => `<section class="cx-group">
         <h2>${UI.dispoChip(d)} <span class="muted">ma disposition</span></h2>
         <div class="cx-grid">${Object.keys(Missions).filter(n => Missions[n].disposition === d)
-          .map(n => `<div class="cx-mcard">${MissionCard.render(n, { who: `contre ${Dispositions[Missions[n].opponent].name}` })}</div>`).join("")}</div>
+          .map(n => `<div class="cx-mcard">${MissionCard.render(n, { who: `contre ${Dispositions[Missions[n].opponent].name}` })}
+            <button class="btn btn-s cx-map-btn" data-action="codexMaps" data-arg="${d}|${Missions[n].opponent}">Voir les cartes</button></div>`).join("")}</div>
       </section>`).join("")}</div>`;
+  },
+
+  // Cartes de mise en place selon les deux dispositions (mêmes images et même visionneuse qu'en partie)
+  mapsTab(app) {
+    const M = app.state.codexMaps || (app.state.codexMaps = { me: DispositionOrder[0], opp: DispositionOrder[0] });
+    const row = (side, label) => `<div class="field"><span class="field-label">${label}</span>
+      <div class="dispo-options cx-map-dispos">${DispositionOrder.map(id => `<button class="dispo-btn ${M[side] === id ? "is-selected" : ""}" style="--dispo:${Dispositions[id].color}"
+        data-action="codexMapDispo" data-arg="${side}|${id}" aria-pressed="${M[side] === id}">${UI.esc(Dispositions[id].name)}</button>`).join("")}</div></div>`;
+    const maps = Deployments.configs().map((c, i) => {
+      const n = i + 1, file = Deployments.file(M.me, M.opp, n), alt = Deployments.altFile(M.me, M.opp, n);
+      const name = Deployments.name(M.me, M.opp, n);
+      return `<figure class="cx-map"><figcaption>${UI.esc(name)}</figcaption><div class="dp-img">
+        <img src="${UI.esc(file)}" alt="${UI.esc(name)}" data-action="codexMapFull" data-arg="${n}" title="Ouvrir en grand"
+          onerror="if(!this.dataset.alt){this.dataset.alt=1;this.src='${UI.esc(alt)}'}else{this.hidden=true;this.nextElementSibling.hidden=false}">
+        <p class="dp-missing" hidden>Image introuvable : <b>${UI.esc(file)}</b></p></div></figure>`;
+    }).join("");
+    return `<div class="cx-scroll" data-pane="cx-maps"><div class="cx-map-pick">${row("me", "Ma disposition")}${row("opp", "Disposition adverse")}</div>
+      <p class="cx-map-info">Ma mission : <b>${UI.esc(Scenarios.get(M.me, M.opp) || "—")}</b> · Mission adverse : <b>${UI.esc(Scenarios.get(M.opp, M.me) || "—")}</b>
+        <span class="hint">Touche une carte pour l'ouvrir en grand, la pivoter et zoomer.</span></p>
+      <div class="cx-maps">${maps}</div></div>`;
   },
 
   secTab() {
@@ -173,7 +195,7 @@ Screens.codex = {
     const c = app.state.codex;
     if (!c) return `<section class="screen"><p class="hint">Chargement…</p></section>`;
     if (c.tab === "compare" && !Compare.list(app).length) c.tab = "units";
-    const tab = { units: Codex.unitsTab, dets: Codex.detsTab, prim: Codex.primTab, sec: Codex.secTab, core: Codex.coreTab,
+    const tab = { units: Codex.unitsTab, dets: Codex.detsTab, prim: Codex.primTab, maps: Codex.mapsTab, sec: Codex.secTab, core: Codex.coreTab,
                   compare: (app) => Compare.tab(app) }[c.tab];
     return `<section class="screen screen-codex">${Codex.tabsBar(c)}${tab.call(Codex, app, c)}</section>`;
   },
@@ -197,6 +219,24 @@ const CodexActions = {
     catch (e) { this.toast(`Le fichier de l'armée est introuvable ou contient une erreur.`); return; }
     this.render({ resetScroll: true });
   },
+  // Cartes : depuis une mission primaire, choix des dispositions, plein écran
+  codexMaps(arg) {
+    const [me, opp] = arg.split("|");
+    this.state.codexMaps = { me, opp };
+    this.state.codex.tab = "maps";
+    this.render({ resetScroll: true });
+  },
+  codexMapDispo(arg) {
+    const [side, id] = arg.split("|");
+    this.state.codexMaps[side] = id;
+    this.render();
+  },
+  codexMapFull(n) {
+    const { me, opp } = this.state.codexMaps;
+    DeployViewer.open(Deployments.file(me, opp, Number(n)),
+      `${Dispositions[me].name} / ${Dispositions[opp].name} — ${Deployments.name(me, opp, Number(n))}`, Deployments.altFile(me, opp, Number(n)));
+  },
+
   codexUnit(id) { this.state.codex.unit = id; this.render(); },
 
   // Comparateur

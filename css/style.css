@@ -1903,3 +1903,15 @@ body { grid-template-columns: minmax(0, 1fr); }
 .pri-col { min-height: 0; overflow-y: auto; }
 .pri-col .mcard { --fs: 15px; }
 @media (max-width: 860px) { .pri-split { grid-template-columns: 1fr; overflow-y: auto; } .pri-col { overflow: visible; } }
+
+/* Consulter : cartes de mise en place */
+.cx-map-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; margin-top: 10px; }
+.cx-map-dispos { display: flex; flex-wrap: wrap; gap: 8px; }
+.cx-map-info { margin: 12px 0; }
+.cx-map-info .hint { margin-left: 10px; }
+.cx-maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cx-map { margin: 0; }
+.cx-map .dp-img img { max-height: max(320px, calc(100vh - 380px)); }
+.cx-map figcaption { font-weight: 700; margin-bottom: 6px; }
+.cx-map-btn { margin-top: 6px; width: 100%; }
+@media (max-width: 860px) { .cx-map-pick { grid-template-columns: 1fr; } .cx-maps { grid-template-columns: 1fr; } }
