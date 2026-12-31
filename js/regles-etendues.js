@@ -76,6 +76,9 @@
                         caractéristiques des armes du porteur seulement
                         (ex. Ankh de Destroyer : +2" de M à l'unité,
                         +2 A aux armes de mêlée du porteur)
+   Unités fusionnées (personnage rattaché, escorte)
+     chaque fiche reçoit les mots-clés des autres (sauf noms de fiche,
+     CHARACTER, EPIC HERO), et donc les bonus liés à ces mots-clés
    Suivis en partie (faction.trackers ou detachment.tracker)
      type: "reserve"    stock de pions : perPoints, refill
                         ("round" ou "bataille"), bonus
@@ -216,6 +219,42 @@ Builder.view = function (app, u, e) {
   }
   v._extraKw = this.extraKeywords(app, u, e);
   return v;
+};
+
+/* ---------- Unités fusionnées : mots-clés partagés ----------
+   Un personnage qui mène une unité (ou toute unité rattachée à une autre)
+   forme avec elle une seule unité : chaque fiche reçoit les mots-clés des
+   autres (ceux de leur fiche et ceux qu'elles ont gagnés), donc aussi les
+   bonus liés à ces mots-clés (ex. Overlord avec l'Ankh de Destroyer :
+   toute son unité devient DESTROYER CULT et profite du +2 en Force de la
+   Légion Maudite). Ne sont pas partagés : les noms de fiche, CHARACTER et
+   EPIC HERO (ils décrivent la figurine : transports, rattachements, limites).
+   Uniquement avec les optimisations comptées (withEnh), pour ne pas fausser
+   le droit de porter une optimisation. */
+const NOT_SHARED = new Set(["Character", "Epic Hero"]);
+let sharing = false;
+const baseExtraKw = Builder.extraKeywords;
+Builder.extraKeywords = function (app, u, e, withEnh = true) {
+  const out = baseExtraKw.call(this, app, u, e, withEnh);
+  if (sharing || !e || !withEnh || !app || !app.faction || app.isCodex || !app.state) return out;
+  const root = (e.attachedTo && this.entry(app, e.attachedTo)) || e;
+  const members = [root, ...app.state.units.filter(x => x.attachedTo === root.uid)].filter(m => m.uid !== e.uid);
+  if (!members.length) return out;
+  const base = this.baseKw(app, u);
+  sharing = true;
+  try {
+    members.forEach(m => {
+      const mu = this.unit(app, m.unitId);
+      if (!mu) return;
+      const from = `${this.label(app, m)} (unité fusionnée)`;
+      const ks = [...mu.keywords, ...baseExtraKw.call(this, app, mu, m, true).map(x => x.k)];
+      ks.forEach(k => {
+        if (NOT_SHARED.has(k) || k === mu.name || base.has(k) || out.some(x => x.k === k)) return;
+        out.push({ k, from });
+      });
+    });
+  } finally { sharing = false; }
+  return out;
 };
 
 // Options « tout ou rien » (allModels) : choisies une fois, appliquées à toutes les figurines
