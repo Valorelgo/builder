@@ -1564,6 +1564,7 @@ ul.trk-fx li { margin: 1px 0; }
 .uc-sl:first-child .st-box small { display: block; }
 .uc-sl .st-box b { height: 1.9em; }
 .uc-kw-add { color: var(--gold); text-decoration: underline dotted; text-underline-offset: 2px; }
+.uc-kw-unit { flex-basis: 100%; }
 .uc-kw-note { flex-basis: 100%; font-weight: 400; font-style: italic; color: var(--muted); }
 .chip.is-lost { opacity: .5; text-decoration: line-through; }
 .badge-off { border-color: #7a3a3a; color: #f0a0a0; }

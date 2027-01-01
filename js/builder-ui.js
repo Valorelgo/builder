@@ -178,9 +178,12 @@ const BuilderUI = {
   keywords(app, u) {
     const fk = Builder.factionKw(app, u);
     const extra = (u._extraKw || []).map(x => `<span class="uc-kw-add" title="${UI.esc(x.from)}">${UI.esc(x.k.toUpperCase())}</span>`);
+    // Personnage rattaché : mots-clés que l'unité entière a en plus (pas les figurines de cette fiche)
+    const unit = (u._unitKw || []).map(x => `<span class="uc-kw-add" title="Par ${UI.esc(x.from)}">${UI.esc(x.k.toUpperCase())}</span>`);
     return `<footer class="uc-kw"><span class="uc-kw-l">Mots-clés</span>
       <span class="uc-kw-v">${u.keywords.map(k => UI.esc(k.toUpperCase())).concat(extra).join(", ")}</span>
       <span class="uc-kw-l">Faction</span><span class="uc-kw-v">${UI.esc(String(fk).toUpperCase())}</span>
+      ${unit.length ? `<span class="uc-kw-unit"><span class="uc-kw-l" title="L'unité a ces mots-clés, mais pas les figurines de cette fiche">L'unité a aussi</span> <span class="uc-kw-v">${unit.join(", ")}</span></span>` : ""}
       ${u.keywordsNote ? `<span class="uc-kw-note">${UI.esc(u.keywordsNote)}</span>` : ""}</footer>`;
   },
 

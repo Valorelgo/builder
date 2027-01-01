@@ -77,8 +77,9 @@
                         (ex. Ankh de Destroyer : +2" de M à l'unité,
                         +2 A aux armes de mêlée du porteur)
    Unités fusionnées (personnage rattaché, escorte)
-     chaque fiche reçoit les mots-clés des autres (sauf noms de fiche,
-     CHARACTER, EPIC HERO), et donc les bonus liés à ces mots-clés
+     l'unité a les mots-clés de tous ses membres, pas ses figurines :
+     affichés à part sur la fiche (Builder.unitKeywords), sans effet sur
+     les bonus « figurines X » (weaponMods, weaponAbilities)
    Suivis en partie (faction.trackers ou detachment.tracker)
      type: "reserve"    stock de pions : perPoints, refill
                         ("round" ou "bataille"), bonus
@@ -218,42 +219,30 @@ Builder.view = function (app, u, e) {
     });
   }
   v._extraKw = this.extraKeywords(app, u, e);
+  v._unitKw = this.unitKeywords(app, u, e);
   return v;
 };
 
-/* ---------- Unités fusionnées : mots-clés partagés ----------
-   Un personnage qui mène une unité (ou toute unité rattachée à une autre)
-   forme avec elle une seule unité : chaque fiche reçoit les mots-clés des
-   autres (ceux de leur fiche et ceux qu'elles ont gagnés), donc aussi les
-   bonus liés à ces mots-clés (ex. Overlord avec l'Ankh de Destroyer :
-   toute son unité devient DESTROYER CULT et profite du +2 en Force de la
-   Légion Maudite). Ne sont pas partagés : les noms de fiche, CHARACTER et
-   EPIC HERO (ils décrivent la figurine : transports, rattachements, limites).
-   Uniquement avec les optimisations comptées (withEnh), pour ne pas fausser
-   le droit de porter une optimisation. */
-const NOT_SHARED = new Set(["Character", "Epic Hero"]);
-let sharing = false;
-const baseExtraKw = Builder.extraKeywords;
-Builder.extraKeywords = function (app, u, e, withEnh = true) {
-  const out = baseExtraKw.call(this, app, u, e, withEnh);
-  if (sharing || !e || !withEnh || !app || !app.faction || app.isCodex || !app.state) return out;
+/* ---------- Unités fusionnées : mots-clés de l'unité (règle 19.03) ----------
+   L'unité a tous les mots-clés de ses membres : une règle qui vise une
+   « unité X » la concerne. Ses figurines, elles, ne gagnent pas les mots-clés
+   des autres : une règle qui vise les « figurines X » (ex. +2 en Force de la
+   Légion Maudite) ne touche que celles qui ont le mot-clé elles-mêmes.
+   Builder.kwSet / has = mots-clés des figurines de la fiche (bonus calculés,
+   transports, rattachements) ; Builder.unitKeywords = ceux que l'unité
+   fusionnée a en plus : [{ k, from }], affichés à part sur la fiche. */
+Builder.unitKeywords = function (app, u, e) {
+  const out = [];
+  if (!e || !app || !app.faction || app.isCodex || !app.state) return out;
   const root = (e.attachedTo && this.entry(app, e.attachedTo)) || e;
-  const members = [root, ...app.state.units.filter(x => x.attachedTo === root.uid)].filter(m => m.uid !== e.uid);
-  if (!members.length) return out;
-  const base = this.baseKw(app, u);
-  sharing = true;
-  try {
-    members.forEach(m => {
-      const mu = this.unit(app, m.unitId);
-      if (!mu) return;
-      const from = `${this.label(app, m)} (unité fusionnée)`;
-      const ks = [...mu.keywords, ...baseExtraKw.call(this, app, mu, m, true).map(x => x.k)];
-      ks.forEach(k => {
-        if (NOT_SHARED.has(k) || k === mu.name || base.has(k) || out.some(x => x.k === k)) return;
-        out.push({ k, from });
-      });
+  const own = this.kwSet(app, u, e);
+  [root, ...app.state.units.filter(x => x.attachedTo === root.uid)].forEach(m => {
+    const mu = m.uid !== e.uid && this.unit(app, m.unitId);
+    if (!mu) return;
+    [...mu.keywords, ...this.extraKeywords(app, mu, m).map(x => x.k)].forEach(k => {
+      if (!own.has(k) && !out.some(x => x.k === k)) out.push({ k, from: this.label(app, m) });
     });
-  } finally { sharing = false; }
+  });
   return out;
 };
 
